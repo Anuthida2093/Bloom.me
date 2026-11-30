@@ -221,7 +221,7 @@ export async function changePassword(payload: { currentPassword: string; newPass
     const account = db.accounts.find((a) => a.email === db.user.email.trim().toLowerCase())
     if (!account) throw new ApiError(404, 'ไม่พบบัญชีนี้ในระบบ')
     const currentOk = await verifyPasswordMock(payload.currentPassword, account.passwordHash)
-    if (!currentOk) throw new ApiError(401, 'รหัสผ่านปัจจุบันไม่ถูกต้อง')
+    if (!currentOk) throw wrongCurrentPasswordError()
     const newHash = await hashPasswordMock(payload.newPassword)
     updateDb((d) => {
       const acc = d.accounts.find((a) => a.id === account.id)
@@ -229,7 +229,24 @@ export async function changePassword(payload: { currentPassword: string; newPass
     })
     return
   }
-  await http.post<void>('/auth/change-password', payload)
+  await withWrongPasswordMessage(http.post<void>('/auth/change-password', payload))
+}
+
+/** backend ตอบ 400 INVALID_CURRENT_PASSWORD เมื่อรหัสผ่านปัจจุบันผิด (ไม่ใช่ 401 — เซสชันยังใช้ได้
+ *  เดิมได้ 401 แล้ว http.ts ลบ token ทิ้ง ผู้ใช้เห็น "เซสชันหมดอายุ" แทน "รหัสผ่านผิด") */
+export const INVALID_CURRENT_PASSWORD = 'INVALID_CURRENT_PASSWORD'
+
+function wrongCurrentPasswordError(detail?: unknown): ApiError {
+  return new ApiError(400, 'รหัสผ่านปัจจุบันไม่ถูกต้อง', detail ?? { error: { code: INVALID_CURRENT_PASSWORD } })
+}
+
+async function withWrongPasswordMessage<T>(promise: Promise<T>): Promise<T> {
+  try {
+    return await promise
+  } catch (error) {
+    if (error instanceof ApiError && error.code === INVALID_CURRENT_PASSWORD) throw wrongCurrentPasswordError(error.detail)
+    throw error
+  }
 }
 
 /** [เพิ่มรอบนี้ — ข้อ 3] ลบบัญชีถาวร — โหมด mock: เคลียร์ mockDb ทั้งก้อน (ข้อมูลเกม/เควส/
@@ -244,7 +261,7 @@ export async function deleteAccount(password?: string): Promise<void> {
     const db = getDb()
     const account = db.accounts.find((a) => a.email === db.user.email.trim().toLowerCase())
     if (account && !(await verifyPasswordMock(password, account.passwordHash))) {
-      throw new ApiError(401, 'รหัสผ่านไม่ถูกต้อง')
+      throw wrongCurrentPasswordError()
     }
     setAuthToken(null)
     resetDb()
@@ -252,7 +269,7 @@ export async function deleteAccount(password?: string): Promise<void> {
     return
   }
   if (!password) throw new ApiError(400, 'กรุณากรอกรหัสผ่านเพื่อยืนยันการลบบัญชี')
-  await http.del<void>('/users/me', { body: { password } })
+  await withWrongPasswordMessage(http.del<void>('/users/me', { body: { password } }))
   setAuthToken(null)
 }
 
