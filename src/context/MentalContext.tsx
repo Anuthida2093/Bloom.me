@@ -142,15 +142,20 @@ export function MentalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoggedIn) return
     let cancelled = false
-    Promise.all([mentalApi.getLatestScreening(), mentalApi.getMyBadgeCodes(), postItApi.getPostIts()])
-      .then(([latest, badges, savedPostIts]) => {
+    // แยกกันโหลด (allSettled) — ตัวใดล้ม (ออฟไลน์/เซิร์ฟเวอร์ล่ม) อีกสองตัวยังได้ข้อมูล ใช้ข้อมูลในเครื่องต่อ
+    // (เดิม Promise.all: ผู้ใช้ที่ไม่เคยทำแบบคัดกรองได้ 404 แล้วโพสอิท/badge หายทั้งชุด)
+    void Promise.allSettled([mentalApi.getLatestScreening(), mentalApi.getMyBadgeCodes(), postItApi.getPostIts()])
+      .then(([latestRes, badgesRes, postItsRes]) => {
         if (cancelled) return
+        const latest = latestRes.status === 'fulfilled' ? latestRes.value : null
         if (latest) setScreeningResults((prev) => (prev.some((r) => r.id === latest.id) ? prev : [...prev, latest]))
-        setServerBadges(badges)
+        if (badgesRes.status === 'fulfilled') setServerBadges(badgesRes.value)
         // โพสอิทที่บันทึกไว้แล้ว (mock: mockDb / live: GET /postit/me) — ติดบนต้นไม้ทันทีหลังรีเฟรช
-        setPostIts((prev) => [...savedPostIts, ...prev.filter((p) => !savedPostIts.some((s) => s.id === p.id))])
+        if (postItsRes.status === 'fulfilled') {
+          const savedPostIts = postItsRes.value
+          setPostIts((prev) => [...savedPostIts, ...prev.filter((p) => !savedPostIts.some((s) => s.id === p.id))])
+        }
       })
-      .catch(() => { /* ออฟไลน์/เซิร์ฟเวอร์ล่ม — ใช้ข้อมูลในเครื่องต่อไป */ })
     return () => { cancelled = true }
   }, [isLoggedIn])
 
