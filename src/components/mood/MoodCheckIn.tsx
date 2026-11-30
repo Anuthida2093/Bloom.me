@@ -210,6 +210,8 @@ export default function MoodCheckIn({ onSubmit = () => {}, onSkip = () => {}, ch
               value={text}
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) => { setText(e.target.value); setMood(null); setSubMood(null); setAiResult(null) }}
               placeholder={t('checkin.placeholder')}
+              // backend รับ note ได้ไม่เกิน 500 ตัว (mood.schema.ts) — เกินแล้วได้ 400 แบบไม่รู้สาเหตุ (audit #15)
+              maxLength={500}
               rows={4}
               data-tour="mood-text"
               className="mood-checkin-textarea"
