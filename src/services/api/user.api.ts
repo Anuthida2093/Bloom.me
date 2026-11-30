@@ -1,4 +1,4 @@
-import { http, isMockMode, ApiError, mockDelay, setAuthToken } from '../http'
+import { http, isMockMode, ApiError, mockDelay, setAuthToken, getAuthToken } from '../http'
 import { getDb, updateDb, resetDb, switchActiveAccount } from '../mock/mockDb'
 import { DEFAULT_USER_DATA, type UserData, type MbtiType, type Gender } from '../../types'
 import { computeBmi, computeBodyType } from '../../utils/bmi'
@@ -84,6 +84,7 @@ export async function login(payload: LoginPayload): Promise<UserData> {
     return db.user
   }
   const res = await http.post<{ token: string; user: Record<string, unknown> }>('/auth/login', payload, { skipAuth: true })
+  clearCachedMe()
   setAuthToken(res.token)
   return toUserData(res.user)
 }
@@ -148,15 +149,24 @@ export async function register(payload: RegisterPayload): Promise<UserData> {
   const res = await http.post<{ token: string; user: Record<string, unknown> }>(
     '/auth/register', { ...rest, ...(birthDate ? { birthDate } : {}) }, { skipAuth: true },
   )
+  clearCachedMe()
   setAuthToken(res.token)
   return toUserData(res.user)
 }
 
 export async function logout(): Promise<void> {
+  clearCachedMe()
+  if (isTesterSession()) { setAuthToken(null); endTesterSession(); return } // ข้อมูลทดสอบของแท็บนี้ทิ้งทั้งหมด
+  if (isMockMode()) { setAuthToken(null); return }
+  // เดิมล้าง token ก่อนยิง คำขอจึงไปโดยไม่มี Authorization ได้ 401 และ session ฝั่ง backend ไม่ถูก
+  // เพิกถอน (token เดิมยังใช้ได้) → จำ token ไว้ ล้างในเครื่องทันที (UI ออกจากระบบทันที และ login
+  // บัญชีใหม่ระหว่างรอจะไม่ถูกลบ token ทิ้ง) แล้วส่ง token เดิมไปแบบระบุ header เอง
+  const token = getAuthToken()
   setAuthToken(null)
-  if (isTesterSession()) { endTesterSession(); return } // ข้อมูลทดสอบของแท็บนี้ทิ้งทั้งหมด
-  if (isMockMode()) return
-  await http.post<void>('/auth/logout')
+  if (!token) return
+  try {
+    await http.post<void>('/auth/logout', undefined, { skipAuth: true, headers: { Authorization: `Bearer ${token}` } })
+  } catch { /* ออฟไลน์/หมดอายุ — ออกจากระบบในเครื่องแล้ว */ }
 }
 
 /*============================================================================*\
@@ -270,20 +280,30 @@ export async function deleteAccount(password?: string): Promise<void> {
   }
   if (!password) throw new ApiError(400, 'กรุณากรอกรหัสผ่านเพื่อยืนยันการลบบัญชี')
   await withWrongPasswordMessage(http.del<void>('/users/me', { body: { password } }))
+  clearCachedMe()
   setAuthToken(null)
 }
 
 export async function getMe(): Promise<UserData> {
   if (isMockMode()) { await mockDelay(120); return getDb().user }
-  cachedMe = toUserData(await http.get<Record<string, unknown>>('/users/me'))
-  return cachedMe
+  const token = getAuthToken()
+  const user = toUserData(await http.get<Record<string, unknown>>('/users/me'))
+  cachedMe = { token, user }
+  return user
 }
 
 /** โหมด live: โปรไฟล์ล่าสุดที่ดึงมาแล้ว — ใช้แปลงข้อมูลที่ต้องรู้ "เราเป็นใคร" (เช่น ชื่อผู้โพสต์
- *  ในโพสต์ของเราเอง) โดยไม่ต้องยิง GET /users/me ซ้ำทุกคำขอ */
-let cachedMe: UserData | null = null
+ *  ในโพสต์ของเราเอง) โดยไม่ต้องยิง GET /users/me ซ้ำทุกคำขอ
+ *  [audit #7] ผูกกับ token ที่ใช้ดึง — สลับบัญชีในแท็บเดียวกัน (logout → login อีกบัญชี) token เปลี่ยน
+ *  แคชเดิมจึงใช้ไม่ได้ทันที (เดิมคืนโปรไฟล์ของบัญชีก่อนหน้า) และล้างทิ้งตอน login/register/logout/ลบบัญชี */
+let cachedMe: { token: string | null; user: UserData } | null = null
 export async function getCachedMe(): Promise<UserData> {
-  return cachedMe ?? getMe()
+  if (cachedMe && cachedMe.token === getAuthToken()) return cachedMe.user
+  return getMe()
+}
+
+export function clearCachedMe() {
+  cachedMe = null
 }
 
 export async function updateMbti(mbtiType: MbtiType): Promise<UserData> {

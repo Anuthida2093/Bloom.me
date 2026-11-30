@@ -100,8 +100,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (!response.ok) {
       let detail: unknown
       try { detail = await response.json() } catch { /* body ไม่ใช่ JSON */ }
-      // 401 = token ตายแล้ว ลบทิ้งทันที ไม่ต้องรอให้ผู้ใช้เจอ error ซ้ำอีกรอบ
-      if (response.status === 401) setAuthToken(null)
+      // 401 = token ตายแล้ว ลบทิ้งทันที ไม่ต้องรอให้ผู้ใช้เจอ error ซ้ำอีกรอบ — เฉพาะเมื่อ token ปัจจุบัน
+      // ยังเป็นตัวที่ส่งไป (คำขอเก่าที่ตอบช้าหลังสลับบัญชีต้องไม่ลบ token ของบัญชีใหม่)
+      if (response.status === 401 && token && getAuthToken() === token) setAuthToken(null)
       throw new ApiError(response.status, messageForStatus(response.status), detail)
     }
 
