@@ -235,7 +235,12 @@ export async function completeQuest(input: CompleteQuestPayload): Promise<Comple
     if (maxPerDay && getDb().questLogs.filter((l) => l.quest?.code === questCode && l.status === 'COMPLETED' && l.logDate === today).length >= maxPerDay) {
       throw new ApiError(409, 'ทำครบโควตาของวันนี้แล้ว', { error: { code: 'DAILY_LIMIT_REACHED' } })
     }
-    const isRepeatable = isMoodCheckin || isDailyQuest || !!findQuestByCode(questCode)?.maxPerDay
+    // ค่าตัดสิน A: เควสเสริม oncePerDay ทำได้วันละครั้ง (ตรงกับ backend maxPerDay 1) — ครบแล้ววันนี้ 409
+    const oncePerDay = !!findQuestByCode(questCode)?.oncePerDay
+    if (oncePerDay && getDb().questLogs.some((l) => l.quest?.code === questCode && l.status === 'COMPLETED' && l.logDate === today)) {
+      throw new ApiError(409, 'ทำครบโควตาของวันนี้แล้ว', { error: { code: 'DAILY_LIMIT_REACHED' } })
+    }
+    const isRepeatable = isMoodCheckin || isDailyQuest || oncePerDay || !!findQuestByCode(questCode)?.maxPerDay
     // ปิดรอบเควสก้าวของ "เมื่อวาน" ย้อนหลัง (utils/stepSettlement.ts) — log ลงวันนั้น ไม่กินโควตาวันนี้
     // backend รองรับแล้ว: payload.settleDate ย้อนหลัง 1–7 วันตามเวลาไทย (ต้องมี StepDay ของวันนั้น)
     const settleDate = questCode === STEP_REWARD_QUEST_CODE && typeof payload?.settleDate === 'string'

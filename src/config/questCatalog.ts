@@ -70,6 +70,10 @@ export interface QuestDef {
    *  ทุกครั้งที่เล่นสำเร็จได้รางวัลเต็มเท่ากันหมด ไม่ลดหลั่น — ดู quest.api.ts (completeQuest)
    *  สำหรับการนับจำนวนครั้ง "วันนี้" จาก completedAt จริง */
   maxPerDay?: number
+  /** [ค่าตัดสิน A ใน AUDIT_REPORT.md] เควสเสริมที่ไม่ใช่ daily แต่ทำได้ "วันละครั้ง" ตามเวลาไทย —
+   *  ตรงกับ backend (isDaily false + maxPerDay 1 + logDate วันนี้) เดิมหน้าเว็บถือว่า "ทำครั้งเดียวตลอดชาติ"
+   *  จึงทำซ้ำวันถัดไปไม่ได้ และ badge gratitude-aura (ทำติดกัน 14 วัน) ไม่มีทางได้ */
+  oncePerDay?: boolean
   /** [เพิ่มรอบนี้ — ตามที่ระบุ] ธงชัดเจนแยกจาก maxPerDay ล้วนๆ ว่าเควสนี้ "เล่นซ้ำได้ในวันเดียว"
    *  (ต่างจาก isDaily ซึ่งมีเควสเกือบทุกตัวติดไว้อยู่แล้ว แปลว่าแค่ "รีเซ็ตทุกวัน" ไม่ใช่ "เล่นได้
    *  หลายครั้งในวันเดียว") ปัจจุบันตรงกับเควสที่มี maxPerDay ทุกตัว (ตอนนี้มีแค่ phys-hydration-drop)
@@ -298,7 +302,7 @@ export const PHYSICAL_SIDE: QuestDef[] = [
     desc: 'เปิดคลิปวิวธรรมชาติพร้อมเสียงเพราะๆ กล่อมนอน อย่างต่ำ 30 นาที',
     howTo: 'ถึงเวลานอนแล้ว เลือกวิวที่ชอบ เลือกเสียงกล่อมนอน และระยะเวลา (อย่างต่ำ 30 นาที) จากนั้นวางจอแล้วหลับตาฟัง เมื่อครบเวลาภารกิจจะสำเร็จเองและหน้าจอจะปิดให้อัตโนมัติ',
     theory: 'Blue Light & Melatonin Suppression · Sleep Soundscapes',
-    category: 'HEALTH', controlType: 'BELL', coinReward: 30, expReward: 20, isDaily: false,
+    category: 'HEALTH', controlType: 'BELL', coinReward: 30, expReward: 20, isDaily: false, oncePerDay: true,
     gameKey: 'soil-restoration', energyLevel: 'LOW',
   },
 ]
@@ -337,7 +341,7 @@ export const MENTAL_SIDE: QuestDef[] = [
     desc: 'เขียนระบายความรู้สึก แล้วให้ AI ช่วยปรับมุมมองให้เป็นกลางขึ้น',
     howTo: 'บันทึกเรื่องราวของคุณในแบบของคุณเอง ทั้งวันที่สดใสและวันที่หม่นหมอง ความสุขและความทุกข์ ทุกเรื่องราวที่คุณเลือกแบ่งปันล้วนมีพลัง ค่อยๆ เรียบเรียงความรู้สึกให้กลายเป็นถ้อยคำ แล้วปล่อยให้หน้ากระดาษโอบรับมันไว้ ถ้ามีความคิดที่หนักใจ AI จะช่วยชวนมองมุมใหม่ให้ใจเบาลง',
     theory: 'Expressive Writing Therapy (Pennebaker) & Cognitive Restructuring',
-    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 40, expReward: 35, isDaily: false,
+    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 40, expReward: 35, isDaily: false, oncePerDay: true,
     energyLevel: 'LOW', isCalming: true,
   },
   {
@@ -345,7 +349,7 @@ export const MENTAL_SIDE: QuestDef[] = [
     desc: 'พิมพ์ขอบคุณสิ่งดีๆ 1 เรื่องก่อนนอน ติดต่อกัน 14 วัน ปลดล็อกออร่าต้นไม้',
     howTo: 'วันนี้คุณอยากขอบคุณใคร? อาจเป็นสิ่งดีๆ ที่คุณได้ลงมือทำ หรือใครสักคนที่มอบความใจดีให้คุณ ลองบอกว่าสิ่งนั้นมีความหมายกับหัวใจคุณอย่างไร แล้วเรียบเรียงเป็นถ้อยคำขอบคุณจากใจ ทำต่อเนื่องครบ 14 วันเพื่อปลดล็อกออร่าเรืองแสงรอบต้นไม้',
     theory: 'Positive Psychology (Seligman) สร้าง Positive Bias และ Resilience',
-    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 35, expReward: 30, isDaily: false,
+    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 35, expReward: 30, isDaily: false, oncePerDay: true,
     energyLevel: 'LOW', isCalming: true,
   },
   // [ลบ 'ment-sunlit-root'] ซ้ำกับ 'phys-photosynthesis' ในหมวดสุขภาพกายด้านบน (ดู comment
