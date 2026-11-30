@@ -75,6 +75,8 @@ interface UserContextValue {
 
   /** ใช้โดย ProgressContext เมื่อทำเควสสำเร็จแล้วเหรียญ/EXP/stack เปลี่ยน */
   applyUserPatch: (next: UserData) => void
+  /** รวม field บางส่วน (เช่น user ย่อยจากเซิร์ฟเวอร์) เข้ากับข้อมูลล่าสุดในแคช */
+  mergeUserPatch: (patch: Partial<UserData>) => void
 
   /** [เพิ่มรอบนี้] บันทึกแก้ไขโปรไฟล์จากหน้าตั้งค่า (userApi.updateProfile มีอยู่แล้วแต่ไม่เคย
    *  ถูกเรียกใช้จริงที่ไหนเลย — SettingsModal เดิมส่ง onUpdateUser เป็นฟังก์ชันเปล่าตลอด) */
@@ -133,6 +135,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   const applyUserPatch = useCallback((next: UserData) => {
     queryClient.setQueryData(queryKeys.me, next)
+  }, [queryClient])
+
+  /** รวมเฉพาะ field ที่เซิร์ฟเวอร์ส่งมากับข้อมูลล่าสุดในแคช — ไม่ใช้ userData ที่จับไว้ใน closure
+   *  (เดิม { ...userData, ...res.user } เขียนทับ coins/stack ที่เพิ่งอัปเดตจากที่อื่นด้วยค่าเก่า — audit #16) */
+  const mergeUserPatch = useCallback((patch: Partial<UserData>) => {
+    queryClient.setQueryData<UserData>(queryKeys.me, (current) => (current ? { ...current, ...patch } : current))
   }, [queryClient])
 
   const setLoggedIn = useCallback((loggedIn: boolean, guest: boolean) => {
@@ -274,13 +282,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
     streakCelebrationDays, setStreakCelebrationDays,
     setMbtiType, setLoggedIn, loginWithUsername, registerUser, changePassword, deleteAccount,
     requestPasswordReset, resetPassword,
-    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, updateProfile,
+    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, mergeUserPatch, updateProfile,
   }), [
     userData, treeStats, inventoryData, placedItems,
     isLoggedIn, isGuest, isLoadingUser, streakCelebrationDays,
     setMbtiType, setLoggedIn, loginWithUsername, registerUser, changePassword, deleteAccount,
     requestPasswordReset, resetPassword,
-    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, updateProfile,
+    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, mergeUserPatch, updateProfile,
   ])
 
   return <UserCtx.Provider value={value}>{children}</UserCtx.Provider>

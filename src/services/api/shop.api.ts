@@ -19,14 +19,16 @@ export type ShopCatalog = Record<ShopCategoryId, MockShopItem[]>
 /** GET /api/shop — รายการสินค้าในร้าน แยกตามหมวด
  *  mock: ข้อมูลจำลอง (services/mock/mockData.ts → MOCK_SHOP_ITEMS)
  *  live: ราคา/สถานะเปิดขายมาจาก backend (จับคู่ด้วย ShopItem.code) — ชื่อไทย/อีโมจิ/ป้ายความหายากยังใช้ของหน้าเว็บ
- *        (backend ไม่มีฟิลด์เหล่านี้) ไอเทมที่ backend ไม่มี code ตรงกันยังแสดงด้วยราคาในชุดจำลอง */
+ *        (backend ไม่มีฟิลด์เหล่านี้) แสดงเฉพาะไอเทมที่ backend ส่งมา (= เปิดขายอยู่)
+ *        [audit #16] GET /shop ส่งมาแค่ไอเทม isActive=true ไอเทมที่ปิดขายจึง "ไม่อยู่ในรายการ" (ไม่ใช่ isActive:false)
+ *        เดิมไอเทมที่ไม่เจอ code ยังแสดงด้วยราคาจำลอง กดซื้อแล้วได้ 404 เสมอ */
 export async function getShopItems(): Promise<ShopCatalog> {
   if (isMockMode()) { await mockDelay(80); return MOCK_SHOP_ITEMS }
   const rows = await http.get<{ code?: string | null; price: number; isActive?: boolean }[]>('/shop')
-  const byCode = new Map(rows.filter((r) => r.code).map((r) => [r.code as string, r]))
+  const byCode = new Map(rows.filter((r) => r.code && r.isActive !== false).map((r) => [r.code as string, r]))
   const merge = (list: MockShopItem[]) => list
-    .filter((it) => byCode.get(it.id)?.isActive !== false)
-    .map((it) => (byCode.has(it.id) ? { ...it, price: byCode.get(it.id)!.price } : it))
+    .filter((it) => byCode.has(it.id))
+    .map((it) => ({ ...it, price: byCode.get(it.id)!.price }))
   return { statues: merge(MOCK_SHOP_ITEMS.statues), hangings: merge(MOCK_SHOP_ITEMS.hangings), postits: merge(MOCK_SHOP_ITEMS.postits) }
 }
 

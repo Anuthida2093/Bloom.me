@@ -106,6 +106,18 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     expect(new Set(logs.map((l) => l.id)).size).toBe(150)
   })
 
+  it('ร้านค้า: แสดงเฉพาะไอเทมที่ backend ส่งมา (เปิดขาย) ใช้ราคาจาก backend (audit #16)', async () => {
+    const { MOCK_SHOP_ITEMS } = await import('../../mock/mockData')
+    const [first, second] = MOCK_SHOP_ITEMS.statues
+    responder = () => [{ code: first.id, price: 7, isActive: true }] // second ปิดขายแล้ว → ไม่อยู่ในรายการ
+    const shop = await import('../shop.api')
+    const catalog = await shop.getShopItems()
+    expect(catalog.statues.map((i) => i.id)).toEqual([first.id])
+    expect(catalog.statues[0].price).toBe(7)
+    expect(catalog.statues.some((i) => i.id === second.id)).toBe(false)
+    expect(catalog.hangings).toEqual([])
+  })
+
   it('ร้านค้า: ซื้อ POST /shop/:id/purchase, สวม PATCH /shop/inventory/:userItemId/equip {isEquipped}', async () => {
     let equipped = false
     responder = (c) => {
