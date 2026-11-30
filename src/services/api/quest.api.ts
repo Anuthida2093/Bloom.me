@@ -237,7 +237,7 @@ export async function completeQuest(input: CompleteQuestPayload): Promise<Comple
     }
     const isRepeatable = isMoodCheckin || isDailyQuest || !!findQuestByCode(questCode)?.maxPerDay
     // ปิดรอบเควสก้าวของ "เมื่อวาน" ย้อนหลัง (utils/stepSettlement.ts) — log ลงวันนั้น ไม่กินโควตาวันนี้
-    // [backend ยังไม่รองรับ] ฝั่งจริงใช้ logDate = วันนี้เสมอ — ข้อเสนอใน docs/PROGRESSION_API.md
+    // backend รองรับแล้ว: payload.settleDate ย้อนหลัง 1–7 วันตามเวลาไทย (ต้องมี StepDay ของวันนั้น)
     const settleDate = questCode === STEP_REWARD_QUEST_CODE && typeof payload?.settleDate === 'string'
       && /^\d{4}-\d{2}-\d{2}$/.test(payload.settleDate) && payload.settleDate < today ? payload.settleDate : null
     const logDate = settleDate ?? today

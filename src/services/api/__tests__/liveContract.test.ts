@@ -283,10 +283,8 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     const journey = await import('../journey.api')
     await journey.startJourney('m3')
     const start = calls.find((c) => c.method === 'POST' && c.url === '/api/journeys')
-    const body = start?.body as { destinationMapId: string; routeMapIds: string[]; deadlineAt: string }
-    expect(body.destinationMapId).toBe('m3')
-    expect(body.routeMapIds).toEqual(['m3'])
-    expect(new Date(body.deadlineAt).getHours()).toBe(23)
+    // backend คำนวณ deadline เอง (startJourneySchema ไม่รับ deadlineAt) จึงไม่ส่ง
+    expect(start?.body).toEqual({ destinationMapId: 'm3', routeMapIds: ['m3'] })
     const stepped = await journey.addSteps('j1', 500)
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/journeys/j1/steps', body: { steps: 500 } })
     expect(stepped.progressOnCurrentMapSteps).toBe(500)

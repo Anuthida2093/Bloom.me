@@ -5,8 +5,7 @@ import type { JourneyRecord } from '../../types.journey'
 import { getCachedMe } from './user.api'
 import { appStorage } from '../../utils/testerSession'
 
-/** true = เก็บทริปในเครื่อง (mockDb) แม้อยู่โหมด live — ใช้ได้ถ้าต้องต่อ backend รุ่นที่ยังไม่มี
- *  /api/journeys (backend branch feature/frontend-contract เพิ่มให้แล้ว จึงตั้งเป็น false) */
+/** true = เก็บทริปในเครื่อง (mockDb) แม้อยู่โหมด live — backend มี /api/journeys แล้ว จึงตั้งเป็น false */
 const JOURNEY_LOCAL_ONLY: boolean = false
 
 /** โหมด live: สถานะคำนวณจากสูตรก้าวตาม BMI ของหน้าเว็บ (journeyRules.ts) — ถ้าจบแล้วแจ้ง backend
@@ -127,10 +126,8 @@ export async function startJourney(destinationMapId: string): Promise<JourneyRec
     })
     return db.activeJourney as JourneyRecord
   }
-  // [backend ต้องปรับ] deadline ของทริปรายวัน = สิ้นวัน (ดู docs/PROGRESSION_API.md)
-  return http.post<JourneyRecord>('/journeys', {
-    destinationMapId, routeMapIds: [destinationMapId], deadlineAt: endOfTripDay().toISOString(),
-  })
+  // backend ตั้ง deadline = 23:59:59.999 เวลาไทยของวันที่เริ่มเอง (ไม่รับ deadlineAt จาก client จึงไม่ส่ง)
+  return http.post<JourneyRecord>('/journeys', { destinationMapId, routeMapIds: [destinationMapId] })
 }
 
 export async function addSteps(journeyId: string, steps: number): Promise<JourneyRecord> {
