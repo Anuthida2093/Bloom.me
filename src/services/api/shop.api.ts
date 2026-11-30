@@ -39,6 +39,13 @@ export async function getInventory(): Promise<InventoryItem[]> {
 /** [แก้ตามที่ระบุ — 2.4] ข้อความเมื่อเหรียญไม่พอ (backend ตอบ 400 INSUFFICIENT_COINS) — ใช้ทั้งซื้อและแลกซื้อ */
 export const INSUFFICIENT_COINS_MESSAGE = 'จำนวนเหรียญของคุณไม่เพียงพอ'
 
+/** จำนวนการ์ดที่ขาดจาก 400 INSUFFICIENT_CARDS — backend ส่งใน error.details.missing
+ *  (body: { error: { code, message, details: { missing } } }) เดิมอ่าน error.missing จึงได้ undefined เสมอ */
+export function missingCardsFrom(error: ApiError): number | undefined {
+  const missing = (error.detail as { error?: { details?: { missing?: unknown } } } | undefined)?.error?.details?.missing
+  return typeof missing === 'number' && Number.isFinite(missing) ? missing : undefined
+}
+
 export async function buyItem(shopItemId: string, price: number): Promise<BuyResult> {
   if (isMockMode()) {
     await mockDelay()
