@@ -48,8 +48,62 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     responder = () => ({ data: [{ id: 'l1', status: 'COMPLETED', userId: 'u1', questId: 'q1', quest: { code: 'deep-root' }, logDate: '2026-09-27', completedAt: 'x' }], pagination: {} })
     const quest = await import('../quest.api')
     const logs = await quest.getQuestLogs()
-    expect(calls[0].url).toBe('/api/quests/logs/me?pageSize=100')
+    expect(calls[0].url).toBe('/api/quests/logs/me?page=1&pageSize=100')
+    expect(calls).toHaveLength(1) // หน้าเดียวพอ (ได้น้อยกว่า 100 รายการ)
     expect(logs[0].quest?.code).toBe('deep-root')
+  })
+
+  it('ประวัติเควส: ดึงหลายหน้าจนครอบคลุม 60 วันล่าสุด แล้วหยุด (audit #12)', async () => {
+    const DAY = 864e5
+    // หน้า 1 = 100 รายการล่าสุด (วันนี้), หน้า 2 = 100 รายการ เก่าสุด 30 วันก่อน, หน้า 3 = เก่าสุด 90 วันก่อน → หยุด
+    const pageOf = (page: number, oldestDaysAgo: number) => Array.from({ length: 100 }, (_, i) => ({
+      id: `l${page}-${i}`, status: 'COMPLETED', userId: 'u1', questId: 'q', quest: { code: 'deep-root' }, logDate: null,
+      completedAt: 'x', createdAt: new Date(Date.now() - (i === 99 ? oldestDaysAgo : 0) * DAY).toISOString(),
+    }))
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      const oldest = [0, 0, 30, 90, 120][page]
+      return { data: pageOf(page, oldest), pagination: { page, pageSize: 100, total: 1000, totalPages: 10 } }
+    }
+    const quest = await import('../quest.api')
+    const logs = await quest.getQuestLogs()
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/quests/logs/me?page=1&pageSize=100',
+      '/api/quests/logs/me?page=2&pageSize=100',
+      '/api/quests/logs/me?page=3&pageSize=100',
+    ])
+    expect(logs).toHaveLength(300)
+  })
+
+  it('ประวัติเควส: ไม่ยิงเกินเพดานหน้า แม้ทุกหน้ายังใหม่กว่า 60 วัน', async () => {
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      return {
+        data: Array.from({ length: 100 }, (_, i) => ({ id: `l${page}-${i}`, status: 'COMPLETED', userId: 'u1', questId: 'q', createdAt: new Date().toISOString() })),
+        pagination: { page, pageSize: 100, total: 100_000, totalPages: 1000 },
+      }
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const quest = await import('../quest.api')
+    await quest.getQuestLogs()
+    expect(calls).toHaveLength(quest.QUEST_LOG_MAX_PAGES)
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('ประวัติเควส: แถวที่เลื่อนมาซ้ำในหน้าถัดไป (มี log ใหม่ระหว่างโหลด) ถูกนับครั้งเดียว', async () => {
+    const row = (id: string, daysAgo: number) => ({ id, status: 'COMPLETED', userId: 'u1', questId: 'q', createdAt: new Date(Date.now() - daysAgo * 864e5).toISOString() })
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      const data = page === 1
+        ? Array.from({ length: 100 }, (_, i) => row(`a${i}`, 0))
+        : [row('a99', 0), ...Array.from({ length: 50 }, (_, i) => row(`b${i}`, 70))] // a99 เลื่อนมาซ้ำ
+      return { data, pagination: { page, pageSize: 100, total: 151, totalPages: 2 } }
+    }
+    const quest = await import('../quest.api')
+    const logs = await quest.getQuestLogs()
+    expect(logs).toHaveLength(150)
+    expect(new Set(logs.map((l) => l.id)).size).toBe(150)
   })
 
   it('ร้านค้า: ซื้อ POST /shop/:id/purchase, สวม PATCH /shop/inventory/:userItemId/equip {isEquipped}', async () => {
