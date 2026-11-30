@@ -72,6 +72,19 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     expect(inv[0].isEquipped).toBe(true)
   })
 
+  it('ทริป: เปลี่ยนจุดหมายยิง POST /journeys/:id/abandon และถือว่า 409 JOURNEY_ALREADY_ENDED สำเร็จ', async () => {
+    responder = () => ({ id: 'j1', status: 'TIME_UP' })
+    const journey = await import('../journey.api')
+    await journey.abandonJourney('j1')
+    expect(calls).toEqual([{ method: 'POST', url: '/api/journeys/j1/abandon', body: undefined }])
+
+    responder = () => ({ __status: 409, error: { code: 'JOURNEY_ALREADY_ENDED', message: 'ended' } })
+    await expect(journey.abandonJourney('j1')).resolves.toBeUndefined()
+
+    responder = () => ({ __status: 403, error: { code: 'FORBIDDEN', message: 'no' } })
+    await expect(journey.abandonJourney('j1')).rejects.toBeTruthy()
+  })
+
   it('โพสต์: คอมเมนต์ส่ง {content}, ไลก์ประกอบจากฟีด, ฟีดแปลง author → authorName', async () => {
     responder = (c) => {
       if (c.url === '/api/users/me') return USER

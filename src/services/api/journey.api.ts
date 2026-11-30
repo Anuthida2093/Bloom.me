@@ -1,4 +1,4 @@
-import { http, isMockMode, mockDelay } from '../http'
+import { http, isMockMode, mockDelay, ApiError } from '../http'
 import { getDb, updateDb } from '../mock/mockDb'
 import { endOfTripDay, resolveJourneyStatus, calcMapTotalStepsTarget } from '../../config/journeyRules'
 import type { JourneyRecord } from '../../types.journey'
@@ -92,8 +92,10 @@ export async function getActiveJourney(): Promise<JourneyRecord | null> {
   return ended
 }
 
-/** ยกเลิกทริปที่เดินอยู่ (ปุ่ม "เปลี่ยนจุดหมาย") — เดิมแค่ล้าง state หน้าเว็บ ทริปฝั่ง backend ยัง
- *  IN_PROGRESS อยู่ ทำให้ POST /journeys ถัดไปโดน 409 JOURNEY_IN_PROGRESS ปิดเป็น TIME_UP โดยไม่ให้รางวัล */
+/** ยกเลิกทริปที่เดินอยู่ (ปุ่ม "เปลี่ยนจุดหมาย") — backend ปิดทริปเป็น TIME_UP (ไม่ให้รางวัล)
+ *  ผ่าน POST /journeys/:id/abandon แล้วเริ่มทริปใหม่ได้ทันที (เดิมยิง PATCH steps ซึ่ง backend
+ *  ไม่เชื่อ status จาก client ทริปจึงค้าง IN_PROGRESS และ POST /journeys โดน 409 จนเที่ยงคืน)
+ *  409 JOURNEY_ALREADY_ENDED = ทริปจบไปแล้ว ถือว่ายกเลิกสำเร็จ */
 export async function abandonJourney(journeyId: string): Promise<void> {
   clearPendingJourneyClaim()
   if (JOURNEY_LOCAL_ONLY || isMockMode()) {
@@ -103,7 +105,12 @@ export async function abandonJourney(journeyId: string): Promise<void> {
     })
     return
   }
-  await http.patch<JourneyRecord>(`/journeys/${journeyId}/steps`, { steps: 0, status: 'TIME_UP' })
+  try {
+    await http.post<JourneyRecord>(`/journeys/${journeyId}/abandon`)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'JOURNEY_ALREADY_ENDED') return
+    throw error
+  }
 }
 
 export async function startJourney(destinationMapId: string): Promise<JourneyRecord> {
