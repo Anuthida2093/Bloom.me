@@ -82,8 +82,14 @@ export async function getActiveJourney(): Promise<JourneyRecord | null> {
     }
     return refreshed
   }
-  const journey = await http.get<JourneyRecord | null>('/journeys/active')
+  // includeEnded=true: ถ้าคำขอนี้เป็นตัวที่ทำให้ทริปจบ (หมดเวลา/เดินครบตอนปิดแอป) backend คืนทริปที่จบ
+  // แทน null (ครั้งเดียว) — เดิมได้ null แล้วหน้าสรุป/รางวัลหายเงียบ จำไว้รอผู้เล่นกดรับ
+  const journey = await http.get<JourneyRecord | null>('/journeys/active?includeEnded=true')
   if (!journey) return null
+  if (journey.status !== 'IN_PROGRESS') {
+    rememberPendingClaim(journey)
+    return journey
+  }
   const refreshed = refreshStatus(journey, await liveBmi())
   if (refreshed.status === journey.status) return journey
   // หมดเวลา/เดินถึงแล้วระหว่างที่ไม่ได้เปิดแอป — บันทึกสถานะจบให้ backend แล้วรอให้ผู้เล่นกดรับรางวัล

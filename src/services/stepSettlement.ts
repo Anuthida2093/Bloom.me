@@ -18,13 +18,15 @@ import { appStorage } from '../utils/testerSession'
     3) หยดน้ำตามสัดส่วน (ฝั่งหน้าเว็บ) + ถ้าถึงเป้า เปิดหีบของวันนั้นให้ (ผลสุ่มจากเซิร์ฟเวอร์ ครั้งเดียว)
     4) เก็บผลสรุปไว้แสดงเป็นแจ้งเตือน "ผลสรุปรางวัลก้าวเพื่อสุขภาพเมื่อวาน" ตอนเช้า (useNotifications)
   [ข้อจำกัด] ก้าวที่ใช้คือก้าวที่ซิงค์เข้ามาแล้วก่อนเที่ยงคืน — ก้าวที่เดินหลังซิงค์ครั้งสุดท้ายไม่ถูกนับ
-  และ backend ยังรับ logDate ย้อนหลังไม่ได้ (โหมด live จะลงเป็นวันนี้) — ข้อเสนอใน docs/PROGRESSION_API.md
+  backend รับ settleDate ย้อนหลัง 1–7 วัน (ต้องมี StepDay ของวันนั้น) ทริปเก่ากว่านั้นถูกทิ้งโดยไม่ได้รางวัล
 \*============================================================================*/
 
 const STEP_QUEST_CODE = 'phys-vitality-steps'
 /** แจ้งเตือนผลสรุปขึ้นไม่เร็วกว่ากี่โมงเช้า (เวลาไทย) ของวันถัดไป */
 const MORNING_HOUR = 7
 const MAX_RECORDS = 7
+/** ต้องตรงกับ SETTLE_WINDOW_DAYS ใน backend (quest.controller.ts) — ปิดรอบย้อนหลังได้ 1–7 วัน */
+export const SETTLE_WINDOW_DAYS = 7
 export const STEP_SETTLED_EVENT = 'bloom:step-settled'
 
 export interface StepSettlementRecord {
@@ -94,6 +96,13 @@ async function run({ userId, bmi, addWaterDrops }: SettleContext): Promise<StepS
   const today = localDateKey()
   // ทริปของวันนี้ที่จบแล้ว (เดินถึงเป้า) — ผู้เล่นเปิดหีบ/กดรับเองในหน้าเควส ไม่ปิดรอบแทน
   if (tripDate >= today) return null
+  // backend ปิดรอบย้อนหลังได้ไม่เกิน SETTLE_WINDOW_DAYS วัน (INVALID_SETTLE_DATE) — เก่ากว่านั้นทิ้ง
+  // pending ไป ไม่งั้นค้างถาวรและลองใหม่ทุกครั้งที่เปิดแอป
+  if (tripDate < localDateKey(new Date(Date.now() - SETTLE_WINDOW_DAYS * 864e5))) {
+    resetStepJourneyDays()
+    clearPendingJourneyClaim()
+    return null
+  }
 
   const dailyTarget = calcDailyStepTarget(bmi)
   const tripTarget = calcMapTotalStepsTarget(bmi)

@@ -66,6 +66,18 @@ describe('stepSettlement โหมด mock', () => {
     expect(db.getDb().questLogs).toHaveLength(0)
   })
 
+  it('ไม่ได้เปิดแอป 3 วัน → ยังปิดรอบทริปนั้นได้ (ย้อนหลังได้ 7 วัน)', async () => {
+    const { settle } = await setup(3 * DAY, 8_000)
+    expect(await settle()).toMatchObject({ date: bkkDate(3 * DAY), goalMet: true })
+  })
+
+  it('ทริปเก่ากว่า 7 วัน → ทิ้ง pending ไม่ค้างถาวร และไม่ให้รางวัล', async () => {
+    const { db, settle, journey } = await setup(9 * DAY, 8_000)
+    expect(await settle()).toBeNull()
+    expect(db.getDb().questLogs).toHaveLength(0)
+    expect(await journey.getActiveJourney()).toBeNull()
+  })
+
   it('หน้าเควสก้าวเปิดอยู่ → ไม่ปิดรอบแทน', async () => {
     const { db, settlement, settle } = await setup(DAY, 8_000)
     const release = settlement.holdStepSettlement()
