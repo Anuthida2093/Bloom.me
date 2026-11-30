@@ -114,9 +114,12 @@ export function PostProvider({ children }: { children: ReactNode }) {
     onError: (_err, _postId, context) => {
       if (context?.previous) queryClient.setQueryData(queryKeys.posts, context.previous)
     },
-    onSuccess: (updatedPost) => {
+    // รวมเฉพาะ field ของไลก์เข้ากับโพสต์เดิม (API ไม่ได้ส่งโพสต์เต็มกลับมาแล้ว — ไม่ต้องโหลดฟีดใหม่ทั้งหมด)
+    onSuccess: (result) => {
       queryClient.setQueryData<PostData[]>(queryKeys.posts, (list) =>
-        (list ?? []).map((p) => (p.id === updatedPost.id ? updatedPost : p)),
+        (list ?? []).map((p) => (p.id === result.id
+          ? { ...p, likedByMe: result.likedByMe, likeCount: result.likeCount, likedBy: result.likedBy ?? p.likedBy }
+          : p)),
       )
     },
   })

@@ -139,10 +139,10 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     await expect(journey.abandonJourney('j1')).rejects.toBeTruthy()
   })
 
-  it('โพสต์: คอมเมนต์ส่ง {content}, ไลก์ประกอบจากฟีด, ฟีดแปลง author → authorName', async () => {
+  it('โพสต์ (backend รุ่นเก่าไม่มี include=details): ถอยไปดึงคอมเมนต์/ไลก์ทีละโพสต์ ไลก์ดึงแค่รายชื่อคนไลก์', async () => {
     responder = (c) => {
       if (c.url === '/api/users/me') return USER
-      if (c.url === '/api/posts?scope=all') return [{ id: 'p1', userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 3, commentCount: 1, likedByMe: false, createdAt: 'x' }]
+      if (c.url === '/api/posts?scope=all&include=details') return [{ id: 'p1', userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 3, commentCount: 1, likedByMe: false, createdAt: 'x' }]
       if (c.url.endsWith('/like')) return { liked: true, likeCount: 4 }
       if (c.method === 'POST' && c.url.endsWith('/comments')) return { id: 'c2', userId: 'u1', content: 'yo', createdAt: 'x' }
       if (c.url === '/api/posts/p1/comments') return [{ id: 'c1', userId: 'u2', content: 'first', createdAt: 'x', author: { username: 'ploy' } }]
@@ -154,11 +154,43 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     expect(feed[0]).toMatchObject({ authorName: 'ploy', likeCount: 3, likedByMe: false })
     expect(feed[0].comments[0]).toMatchObject({ content: 'first', authorName: 'ploy' })
     expect(feed[0].likedBy).toEqual([{ userId: 'u3', username: 'fah' }])
+    calls = []
     const liked = await post.toggleLikePost('p1')
-    expect(liked).toMatchObject({ likedByMe: true, likeCount: 4 })
+    expect(liked).toEqual({ id: 'p1', likedByMe: true, likeCount: 4, likedBy: [{ userId: 'u3', username: 'fah' }] })
+    // ไม่โหลดฟีดใหม่ทั้งหมด: แค่ POST like + GET likes ของโพสต์นี้
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['POST /api/posts/p1/like', 'GET /api/posts/p1/likes'])
     const commented = await post.addComment({ postId: 'p1', text: 'yo' })
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/comments'))?.body).toEqual({ content: 'yo' })
     expect(commented.comments[0]).toMatchObject({ content: 'first' })
+  })
+
+  it('ฟีด: include=details → คำขอเดียวทั้งฟีด ไม่ยิง /comments /likes ทีละโพสต์ (audit #13)', async () => {
+    const row = (id: string) => ({
+      id, userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 1, commentCount: 1, likedByMe: false, createdAt: 'x',
+      comments: [{ id: `c-${id}`, postId: id, userId: 'u2', content: 'first', createdAt: 'x', author: { username: 'ploy', avatarUrl: null } }],
+      likers: [{ userId: 'u3', username: 'fah', avatarUrl: null }],
+    })
+    responder = (c) => {
+      if (c.url === '/api/users/me') return USER
+      if (c.url === '/api/posts?scope=all&include=details') return [row('p1'), row('p2'), row('p3')]
+      return {}
+    }
+    const post = await import('../post.api')
+    const feed = await post.getFeedPosts()
+    expect(feed).toHaveLength(3)
+    expect(feed[1].comments[0]).toMatchObject({ content: 'first', authorName: 'ploy' })
+    expect(feed[2].likedBy).toEqual([{ userId: 'u3', username: 'fah' }])
+    expect(calls.filter((c) => c.url.includes('/comments') || c.url.includes('/likes'))).toHaveLength(0)
+  })
+
+  it('ไลก์: POST สำเร็จแต่ GET likes ล้ม → ไม่ reject (คืนโดยไม่มี likedBy)', async () => {
+    responder = (c) => {
+      if (c.url.endsWith('/like')) return { liked: true, likeCount: 2 }
+      if (c.url.endsWith('/likes')) return { __status: 500, error: { code: 'X', message: 'boom' } }
+      return {}
+    }
+    const post = await import('../post.api')
+    await expect(post.toggleLikePost('p9')).resolves.toEqual({ id: 'p9', likedByMe: true, likeCount: 2 })
   })
 
   it('โปรไฟล์: PATCH /users/me ส่งเฉพาะคีย์ที่ backend รับ (รวม gender/isProfilePrivate) ไม่ส่ง null', async () => {

@@ -5,7 +5,8 @@ import { avatarOf, notSupportedYet, toCommentData, toPostData } from './adapters
 import { getCachedMe } from './user.api'
 import { appStorage } from '../../utils/testerSession'
 
-/** โหมด live: ดึงโพสต์เดียวจากฟีด (backend ยังไม่มี GET /posts/:id) */
+/** โหมด live: ดึงโพสต์เดียวจากฟีด (backend ยังไม่มี GET /posts/:id) — ฟีดใช้ include=details
+ *  จึงเป็นคำขอเดียว (เดิมยิงคอมเมนต์/ไลก์แยกทีละโพสต์ทั้งฟีด) */
 async function fetchFeedPost(postId: string): Promise<PostData> {
   const post = (await getFeedPosts()).find((p) => p.id === postId)
   if (!post) throw new ApiError(404, 'ไม่พบโพสต์นี้ อาจถูกลบไปแล้ว')
@@ -22,14 +23,20 @@ async function withCommentsAndLikers(
       ? http.get<Record<string, unknown>[]>(`/posts/${post.id}/comments`).then((rows) => rows.map((c) => toCommentData(c, me)))
       : Promise.resolve([]),
     counts.likeCount > 0
-      ? http.get<{ userId: string; username: string; avatarUrl?: string | null }[]>(`/posts/${post.id}/likes`)
-        .then((rows) => rows.map((l) => {
-          const avatarUrl = avatarOf(l)
-          return { userId: l.userId, username: l.username, ...(avatarUrl ? { avatarUrl } : {}) }
-        }))
+      ? http.get<LikerRow[]>(`/posts/${post.id}/likes`).then(toLikedBy)
       : Promise.resolve([]),
   ])
   return { ...post, comments, likedBy }
+}
+
+/** แถวของ GET /posts/:id/likes และ likers ใน GET /posts?include=details */
+type LikerRow = { userId: string; username: string; avatarUrl?: string | null }
+
+function toLikedBy(rows: LikerRow[]): PostData['likedBy'] {
+  return rows.map((l) => {
+    const avatarUrl = avatarOf(l)
+    return { userId: l.userId, username: l.username, ...(avatarUrl ? { avatarUrl } : {}) }
+  })
 }
 
 /*============================================================================*\
@@ -68,16 +75,28 @@ export async function getFeedPosts(): Promise<PostData[]> {
     // แต่ SEED_POSTS ตอนตั้งต้นเรียงตามที่เขียนไว้ตรงๆ จึง sort อีกชั้นกันพลาด
     return [...getDb().posts].map((p) => withRepostDefaults(p, myUserId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
-  // backend: GET /api/posts?scope=all → { likeCount, commentCount, likedByMe, author } ต่อโพสต์
+  // backend: GET /api/posts?scope=all&include=details → { likeCount, commentCount, likedByMe, author,
+  // comments, likers } ต่อโพสต์ — คำขอเดียวทั้งฟีด (audit #13: เดิมยิง /comments + /likes แยกทีละโพสต์)
+  // backend รุ่นที่ยังไม่มี include=details จะไม่ส่ง comments/likers → ถอยไปดึงทีละโพสต์แบบเดิม
   const me = await getCachedMe()
-  const raw = await http.get<Record<string, unknown>[]>('/posts?scope=all')
+  const raw = await http.get<Record<string, unknown>[]>('/posts?scope=all&include=details')
   const moods = readPostMoods()
   const extras = readPostExtras()
-  return Promise.all(raw.map((p) => withCommentsAndLikers(
-    { ...toPostData(p, me), mood: moods[p.id as string] ?? null, ...(extras[p.id as string] ?? {}) },
-    { commentCount: (p.commentCount as number | undefined) ?? 0, likeCount: (p.likeCount as number | undefined) ?? 0 },
-    me,
-  )))
+  return Promise.all(raw.map((p) => {
+    const base = { ...toPostData(p, me), mood: moods[p.id as string] ?? null, ...(extras[p.id as string] ?? {}) }
+    if (Array.isArray(p.comments) && Array.isArray(p.likers)) {
+      return {
+        ...base,
+        comments: (p.comments as Record<string, unknown>[]).map((c) => toCommentData(c, me)),
+        likedBy: toLikedBy(p.likers as LikerRow[]),
+      }
+    }
+    return withCommentsAndLikers(
+      base,
+      { commentCount: (p.commentCount as number | undefined) ?? 0, likeCount: (p.likeCount as number | undefined) ?? 0 },
+      me,
+    )
+  }))
 }
 
 export interface CreatePostPayload {
@@ -151,7 +170,10 @@ export async function createPost(payload: CreatePostPayload): Promise<PostData> 
 
 /** [แก้รอบนี้ — ข้อ 10] ต้องเก็บ "ใครกดไลค์" จริง ไม่ใช่แค่ +1/-1 ตัวเลข เพื่อให้กดดู
  *  รายชื่อคนไลค์ได้ — likedBy คือแหล่งความจริง likeCount/likedByMe derive ตามเสมอ */
-export async function toggleLikePost(postId: string): Promise<PostData> {
+/** ผลของการกดไลก์ — เฉพาะ field ที่เปลี่ยน (PostContext เอาไปรวมกับโพสต์เดิมในแคช) */
+export type LikeToggleResult = Pick<PostData, 'id' | 'likedByMe' | 'likeCount'> & Partial<Pick<PostData, 'likedBy'>>
+
+export async function toggleLikePost(postId: string): Promise<LikeToggleResult> {
   if (isMockMode()) {
     await mockDelay(120)
     let updated: PostData | undefined
@@ -169,9 +191,13 @@ export async function toggleLikePost(postId: string): Promise<PostData> {
     if (!updated) throw new ApiError(404, 'ไม่พบโพสต์นี้ อาจถูกลบไปแล้ว')
     return updated
   }
-  // backend ตอบแค่ { liked, likeCount } — ประกอบกลับเป็นโพสต์เต็มจากฟีด
+  // backend ตอบแค่ { liked, likeCount } — ดึงเฉพาะรายชื่อคนไลก์ของโพสต์นี้ (เดิมโหลดฟีดใหม่ทั้งหมด
+  // พร้อมคอมเมนต์/ไลก์ทุกโพสต์ทุกครั้งที่กดไลก์ — audit #13)
   const res = await http.post<{ liked: boolean; likeCount: number }>(`/posts/${postId}/like`)
-  return { ...(await fetchFeedPost(postId)), likedByMe: res.liked, likeCount: res.likeCount }
+  // ไลก์สำเร็จแล้ว — ถ้าดึงรายชื่อล้ม ไม่ให้ทั้ง mutation ล้ม (ไม่งั้นแคชถูกย้อนทั้งที่เซิร์ฟเวอร์เปลี่ยนแล้ว)
+  // คืนโดยไม่มี likedBy → PostContext ใช้รายชื่อแบบ optimistic ที่ตั้งไว้ตอนกด
+  const likedBy = await http.get<LikerRow[]>(`/posts/${postId}/likes`).then(toLikedBy).catch(() => undefined)
+  return { id: postId, likedByMe: res.liked, likeCount: res.likeCount, ...(likedBy ? { likedBy } : {}) }
 }
 
 /** [ใหม่ — ฟีเจอร์สตอรี่] รีโพสต์ — ยึด pattern เดียวกับ toggleLikePost เป๊ะ (toggle + กันติดลบ)
