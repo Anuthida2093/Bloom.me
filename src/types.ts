@@ -465,6 +465,8 @@ export interface PostCommentData {
   id: string
   userId: string
   authorName: string
+  /** รูปโปรไฟล์ผู้คอมเมนต์ (backend author.avatarUrl) — ไม่มี = ใช้ตัวอักษรแรกของชื่อ */
+  authorAvatarUrl?: string | null
   content: string
   createdAt: string
 }
@@ -475,6 +477,8 @@ export interface PostCommentData {
 export interface PostLikerInfo {
   userId: string
   username: string
+  /** รูปโปรไฟล์ (ถ้า backend ส่งมา) — ไม่มี = ใช้ตัวอักษรแรกของชื่อ */
+  avatarUrl?: string | null
 }
 
 export interface PostData {
@@ -482,6 +486,8 @@ export interface PostData {
   userId: string
   /** ใช้แสดงเฉพาะตอน isAnonymous = false — ฝั่ง UI ต้องไม่โชว์ค่านี้เลยถ้า isAnonymous = true */
   authorName: string
+  /** รูปโปรไฟล์ผู้โพสต์ (backend author.avatarUrl) — ไม่แสดงเมื่อ isAnonymous · ไม่มี = ใช้ตัวอักษรแรก */
+  authorAvatarUrl?: string | null
   content: string
   imageUrl?: string | null
   /** true = ซ่อนตัวตนผู้โพสต์เฉพาะโพสต์นี้เท่านั้น ไม่ใช่ทั้งบัญชี — ไลค์/คอมเมนต์ยังทำได้ปกติ
@@ -543,6 +549,8 @@ export interface ActivityItem {
   type: ActivityType
   actorId: string
   actorName: string
+  /** รูปโปรไฟล์ผู้กระทำ (backend actor.avatarUrl) — ไม่มี = ใช้ตัวอักษรแรกของชื่อ */
+  actorAvatarUrl?: string | null
   createdAt: string
   /** ข้อความประกอบ — สำหรับ LIKE_POST/COMMENT_POST/SHARED_POST_TO_YOU คือชิ้นส่วนของโพสต์ที่เกี่ยวข้อง */
   excerpt?: string | null

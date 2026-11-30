@@ -29,5 +29,9 @@ export async function getLeaderboard(category: RankCategory): Promise<Leaderboar
   const raw = await http.get<(Omit<LeaderboardPlayer, 'mbtiType'> & { mbtiType?: MbtiType | null })[]>(
     `/users/leaderboard?type=${CATEGORY_TO_TYPE[category]}`,
   )
-  return raw.map((p) => ({ ...p, mbtiType: p.mbtiType ?? FALLBACK_MBTI }))
+  return raw.map((p) => ({
+    ...p,
+    mbtiType: p.mbtiType ?? FALLBACK_MBTI,
+    avatarUrl: typeof p.avatarUrl === 'string' && p.avatarUrl ? p.avatarUrl : null,
+  }))
 }

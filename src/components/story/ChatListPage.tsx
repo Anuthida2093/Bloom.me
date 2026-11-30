@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
-import { MOCK_LEADERBOARD_PLAYERS } from '../../config/leaderboardData'
+import { useSocialProfiles } from '../../hooks/useSocialProfiles'
 import { useSocial } from '../../context/SocialContext'
 import { useUser } from '../../context/UserContext'
 import { usePosts } from '../../context/PostContext'
 import { BADGE_ICONS } from '../../config/iconAssets'
 import { lastMessageAt, useChatThreads } from '../../utils/chatStore'
 import { WaterStreakChip } from '../friends/FriendWater'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   ChatListPage — [ใหม่ตามที่ระบุ] เมนู "แชท" (ต่อจาก "เพื่อน") แสดงแทนที่หน้าฟีด
@@ -35,7 +36,10 @@ export default function ChatListPage({ onBack, onOpenChat }: ChatListPageProps) 
     () => Object.values(threads).filter((t) => t.messages.length > 0).sort((a, b) => lastMessageAt(b).localeCompare(lastMessageAt(a))),
     [threads],
   )
-  const newChatFriends = MOCK_LEADERBOARD_PLAYERS.filter((p) => friends.includes(p.id) && !threads[p.id]?.messages.length)
+  const { resolveMany, nameOf } = useSocialProfiles()
+  const newChatFriends = resolveMany(friends)
+    .filter((p) => !threads[p.id]?.messages.length)
+    .map((p) => ({ ...p, username: nameOf(p) }))
 
   const preview = (friendId: string) => {
     const last = threads[friendId]?.messages.at(-1)
@@ -80,7 +84,7 @@ export default function ChatListPage({ onBack, onOpenChat }: ChatListPageProps) 
           <div className="story-chat-new">
             {newChatFriends.map((p) => (
               <button key={p.id} className="story-chat-new__item" onClick={() => onOpenChat(p.id, p.username)}>
-                <div className="story-avatar">{p.username.trim().charAt(0).toUpperCase()}</div>
+                <div className="story-avatar"><UserAvatar avatarUrl={p.avatarUrl} fallback={p.username.trim().charAt(0).toUpperCase() || '?'} /></div>
                 <span>{p.username}</span>
                 {/* เพื่อนที่รดน้ำให้กันแล้วแต่ยังไม่เคยแชท — โชว์หยดน้ำ+จำนวนวันใต้ชื่อด้วย */}
                 <WaterStreakChip friendId={p.id} />

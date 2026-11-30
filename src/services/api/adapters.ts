@@ -133,17 +133,24 @@ export function toInventoryItem(raw: Record<string, unknown>): InventoryItem {
 
 /* ── Posts ── */
 
+/** avatarUrl จาก object ผู้ใช้ย่อยของ backend (author/actor) — ไม่ใช่ string ที่มีค่า = null */
+export function avatarOf(user: { avatarUrl?: unknown } | null | undefined): string | null {
+  const url = user?.avatarUrl
+  return typeof url === 'string' && url.trim() ? url : null
+}
+
 /** โพสต์จาก backend: ฟีด (มี author/likeCount/likedByMe/commentCount) หรือโพสต์ดิบจาก
  *  POST/PATCH /posts (ไม่มี author/นับไลก์) — ใส่ชื่อผู้โพสต์จาก `me` เมื่อเป็นโพสต์ของเราเอง
  *  comments/likedBy เติมทีหลังจาก GET /posts/:id/comments และ /likes (post.api.ts) */
 export function toPostData(raw: Record<string, unknown>, me: { id: string; username: string }): PostData {
-  const author = raw.author as { username?: string } | null | undefined
+  const author = raw.author as { username?: string; avatarUrl?: string | null } | null | undefined
   const userId = (raw.userId as string | null) ?? ''
   const isMine = userId === me.id
   return {
     id: raw.id as string,
     userId,
     authorName: author?.username ?? (isMine ? me.username : 'ไม่ระบุตัวตน'),
+    authorAvatarUrl: avatarOf(author),
     content: raw.content as string,
     imageUrl: (raw.imageUrl as string | null) ?? null,
     isAnonymous: Boolean(raw.isAnonymous),
@@ -158,11 +165,12 @@ export function toPostData(raw: Record<string, unknown>, me: { id: string; usern
 }
 
 export function toCommentData(raw: Record<string, unknown>, me: { id: string; username: string }): PostCommentData {
-  const author = raw.author as { username?: string } | undefined
+  const author = raw.author as { username?: string; avatarUrl?: string | null } | undefined
   return {
     id: raw.id as string,
     userId: raw.userId as string,
     authorName: author?.username ?? (raw.userId === me.id ? me.username : 'ผู้ใช้'),
+    authorAvatarUrl: avatarOf(author),
     content: raw.content as string,
     createdAt: raw.createdAt as string,
   }
@@ -171,12 +179,13 @@ export function toCommentData(raw: Record<string, unknown>, me: { id: string; us
 /* ── Social ── */
 
 export function toActivityItem(raw: Record<string, unknown>): ActivityItem {
-  const actor = (raw.actor as { id?: string; username?: string } | null) ?? {}
+  const actor = (raw.actor as { id?: string; username?: string; avatarUrl?: string | null } | null) ?? {}
   return {
     id: raw.id as string,
     type: raw.type as ActivityItem['type'],
     actorId: actor.id ?? '',
     actorName: actor.username ?? 'ผู้ใช้',
+    actorAvatarUrl: avatarOf(actor),
     createdAt: raw.createdAt as string,
     excerpt: (raw.postExcerpt as string | null) ?? null,
     postId: (raw.postId as string | null) ?? null,

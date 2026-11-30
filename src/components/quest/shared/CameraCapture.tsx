@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import './CameraCapture.css'
 import '../../leaderboard/leaderboardRow.css'
 import { BADGE_ICONS } from '../../../config/iconAssets'
+import { useLanguage } from '../../../context/LanguageContext'
 
 interface CameraCaptureProps {
   onSave: (imageSrc: string) => void
@@ -14,6 +15,7 @@ interface CameraCaptureProps {
 }
 
 export default function CameraCapture({ onSave, onCancel, hint, initialImage = null }: CameraCaptureProps) {
+  const { t } = useLanguage()
   const [isCapturing, setIsCapturing] = useState(!initialImage)
   const [imageSrc, setImageSrc] = useState<string | null>(initialImage)
   
@@ -39,7 +41,7 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
         }
       } catch (err) {
         console.error("ไม่สามารถเข้าถึงกล้องได้:", err)
-        alert("ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์การเข้าถึงกล้องของคุณ")
+        alert(t('camera.openFailed'))
       }
     }
 
@@ -58,7 +60,7 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
     
     // Cleanup เสมอเมื่อ component ถูก unmount หรือก่อนที่ effect จะรันใหม่
     return () => stopCamera()
-  }, [isCapturing, facingMode])
+  }, [isCapturing, facingMode, t])
 
   // สลับกล้อง
   const toggleCamera = () => {
@@ -142,7 +144,7 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
 
         {/* ปุ่มกลับมุมซ้ายบน */}
         {onCancel && (
-          <button className="camera-btn-back-top-left" onClick={onCancel} title="กลับ" aria-label="กลับ">
+          <button className="camera-btn-back-top-left" onClick={onCancel} title={t('common.back')} aria-label={t('common.back')}>
             <img src={BADGE_ICONS.back} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} />
           </button>
         )}
@@ -150,7 +152,7 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
         {/* แถบเครื่องมือด้านล่าง */}
         <div className="camera-controls-bottom">
           {/* ซ้าย: แกลเลอรี */}
-          <button className="camera-btn-side" onClick={() => fileInputRef.current?.click()} aria-label="เลือกรูปจากแกลเลอรี">
+          <button className="camera-btn-side" onClick={() => fileInputRef.current?.click()} aria-label={t('camera.gallery')}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
               <circle cx="8.5" cy="8.5" r="1.5"/>
@@ -160,11 +162,11 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
 
           {/* กลาง: ปุ่มถ่ายรูป */}
           <div className="camera-shutter-wrapper">
-            <button className="camera-shutter-btn" onClick={handleCapture} aria-label="ถ่ายรูป" />
+            <button className="camera-shutter-btn" onClick={handleCapture} aria-label={t('camera.shutter')} />
           </div>
 
           {/* ขวา: สลับกล้อง */}
-          <button className="camera-btn-side" onClick={toggleCamera} aria-label="สลับกล้อง">
+          <button className="camera-btn-side" onClick={toggleCamera} aria-label={t('camera.switch')}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M20 4v5h-5M4 20v-5h5M20 9l-2.5-2.5C15.6 4.6 13 3.5 10 4c-3.7.6-6.6 3.5-7.2 7.2M4 15l2.5 2.5c1.9 1.9 4.5 3 7.5 2.5 3.7-.6 6.6-3.5 7.2-7.2"/>
             </svg>
@@ -185,14 +187,14 @@ export default function CameraCapture({ onSave, onCancel, hint, initialImage = n
     // ปุ่ม "ถ่ายใหม่" / "บันทึก" แบบปุ่มป้ายกระดาน ไม่มีเครื่องหมายนำหน้า
     <div className="camera-preview-container">
       <div className="camera-preview-card lb-card">
-        <div className="lb-banner camera-preview-banner">{hint ?? 'รูปภารกิจของคุณ'}</div>
+        <div className="lb-banner camera-preview-banner">{hint ?? t('camera.previewTitle')}</div>
         {imageSrc && <img src={imageSrc} alt="Captured preview" className="camera-preview-image" />}
         <div className="camera-preview-actions">
           <button className="lb-btn lb-btn--ghost" onClick={handleRetake}>
-            ถ่ายใหม่
+            {t('camera.retake')}
           </button>
           <button className="lb-btn" onClick={handleSave}>
-            บันทึก
+            {t('common.save')}
           </button>
         </div>
       </div>

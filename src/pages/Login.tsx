@@ -10,6 +10,7 @@ import {
 } from '../components/auth/authStyles'
 import { ApiError } from '../services/http'
 import { BADGE_ICONS } from '../config/iconAssets'
+import { useLanguage } from '../context/LanguageContext'
 import { TESTER_EMAIL, TESTER_PASSWORD } from '../utils/testerSession'
 
 /**
@@ -38,6 +39,7 @@ const FAILED_ATTEMPTS_BEFORE_LOCK = 3
 const LOCKOUT_MS = 3000
 
 export default function Login() {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const { loginWithUsername } = useAppContext()
   // [ช่วงทดสอบ UI] กรอกบัญชีทดสอบไว้ให้ — กด "เข้าสู่ระบบ" ได้ทันที (ข้อมูลแยกต่อแท็บ ดู utils/testerSession.ts)
@@ -60,7 +62,7 @@ export default function Login() {
       navigate(user.mbtiType ? '/dashboard' : '/mbti')
     } catch (err) {
       failedAttempts.current += 1
-      setErrorMessage(err instanceof ApiError ? err.userMessage : 'เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง')
+      setErrorMessage(err instanceof ApiError ? err.userMessage : t('auth.loginFailed'))
       if (failedAttempts.current >= FAILED_ATTEMPTS_BEFORE_LOCK) {
         setIsLocked(true)
         failedAttempts.current = 0
@@ -74,16 +76,16 @@ export default function Login() {
   const disabled = isSubmitting || isLocked
 
   return (
-    <AuthLayout title="เข้าสู่ระบบ" subtitle="ยินดีต้อนรับกลับมา 🌱" logoFallback="🔑" maxWidth={400} videoSrc={VIDEO_SRC} footer={<AppFeaturesFooter />}>
+    <AuthLayout title={t('auth.login')} subtitle={t('auth.loginSubtitle')} logoFallback="🔑" maxWidth={400} videoSrc={VIDEO_SRC} footer={<AppFeaturesFooter />}>
       <form className="auth-card" onSubmit={handleSubmit} style={{ ...authCardStyle, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label style={authLabelStyle}>
-          ชื่อผู้ใช้หรืออีเมล
+          {t('auth.usernameOrEmail')}
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             onFocus={handleAuthFieldFocus}
             onBlur={handleAuthFieldBlur}
-            placeholder="ชื่อผู้ใช้หรืออีเมลของคุณ"
+            placeholder={t('auth.usernameOrEmailPlaceholder')}
             autoComplete="username"
             required
             style={authFieldStyle}
@@ -91,7 +93,7 @@ export default function Login() {
         </label>
 
         <label style={authLabelStyle}>
-          รหัสผ่าน
+          {t('auth.password')}
           <PasswordInput
             value={password}
             onChange={setPassword}
@@ -104,20 +106,20 @@ export default function Login() {
         </label>
 
         <div style={{ textAlign: 'right', marginTop: -8 }}>
-          <Link to="/forgot-password" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)', fontWeight: 700 }}>ลืมรหัสผ่าน?</Link>
+          <Link to="/forgot-password" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)', fontWeight: 700 }}>{t('auth.forgotPassword')}</Link>
         </div>
 
         {errorMessage && <div style={authErrorBoxStyle}>⚠️ {errorMessage}</div>}
 
         <button type="submit" disabled={disabled} {...authPrimaryButtonHandlers} style={authPrimaryButtonStyle(disabled)}>
-          {isLocked ? '⏳ ลองใหม่อีกครั้งในอีกสักครู่' : isSubmitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+          {isLocked ? t('auth.lockedRetry') : isSubmitting ? t('auth.loggingIn') : t('auth.login')}
         </button>
 
         <div style={authMutedTextStyle}>
-          ยังไม่มีบัญชี? <Link to="/register" style={authLinkStyle}>สมัครสมาชิก</Link>
+          {t('auth.noAccount')} <Link to="/register" style={authLinkStyle}>{t('auth.register')}</Link>
         </div>
         <div style={{ textAlign: 'center' }}>
-          <Link to="/" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)' }}><img src={BADGE_ICONS.back} className="icon-img" alt="" /> กลับหน้าหลัก</Link>
+          <Link to="/" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)' }}><img src={BADGE_ICONS.back} className="icon-img" alt="" /> {t('auth.backToHome')}</Link>
         </div>
       </form>
     </AuthLayout>

@@ -4,6 +4,7 @@ import { usePosts } from '../../context/PostContext'
 import { useSocial } from '../../context/SocialContext'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import PostPreviewMini from './PostPreviewMini'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   CommentsModal — [ใหม่ — ข้อ 9] popup แสดงคอมเมนต์ทั้งหมดของโพสต์ (แทนการขยาย inline
@@ -39,7 +40,7 @@ export default function CommentsModal({ post, onClose }: { post: PostData; onClo
               className="story-comment-popup-row"
               onClick={() => requestViewProfile(c.userId, c.authorName)}
             >
-              <div className="story-avatar story-avatar--sm">{c.authorName.trim().charAt(0).toUpperCase()}</div>
+              <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={c.authorAvatarUrl} fallback={c.authorName.trim().charAt(0).toUpperCase()} /></div>
               <div>
                 <div className="story-comment-popup-row__name">{c.authorName}</div>
                 <div className="story-comment-popup-row__content">{c.content}</div>

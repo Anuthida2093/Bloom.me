@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MBTI_TREE_THEME, type MbtiType } from '../../types';
 import MiniTree from '../tree/MiniTree';
+import UserAvatar from '../ui/UserAvatar'
 import { RANK_CATEGORIES, type LeaderboardPlayer, type RankCategory } from '../../config/leaderboardData';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
 import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets';
@@ -24,6 +25,8 @@ interface LeaderboardPanelProps {
   onToggle?: () => void
   myMbti?: MbtiType
   myName?: string
+  /** รูปโปรไฟล์ของผู้ใช้เอง (userData.avatarUrl) */
+  myAvatarUrl?: string | null
   onPlayerClick?: (player: PanelPlayer) => void
   /** [ใหม่ — ตามที่ระบุรอบนี้ ข้อ 8] สถิติจริงของผู้ใช้เอง ใช้คำนวณอันดับจริงแทนเลข "#8"
    *  ที่ hardcode ไว้เดิม (ตรวจโค้ดจริงแล้ว — ไม่เคยมีการคำนวณอันดับผู้ใช้เองเลยสักจุด) */
@@ -43,6 +46,7 @@ export default function LeaderboardPanel({
   onToggle = () => {},
   myMbti = 'INFP',
   myName,
+  myAvatarUrl,
   onPlayerClick = () => {},
   myLevel = 0,
   myKnowledgeStack = 0,
@@ -169,7 +173,7 @@ export default function LeaderboardPanel({
                       : `${i + 1}`}
                   </span>
 
-                  <MiniTree theme={pt} size={28} />
+                  <UserAvatar avatarUrl={p.avatarUrl} size={28} fallback={<MiniTree theme={pt} size={28} />} />
 
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div
@@ -207,14 +211,14 @@ export default function LeaderboardPanel({
           className="lb-frame__plate lb-frame__plate--button"
           style={{ borderColor: myTheme.accent + '88' }}
           onClick={() => setFullOpen(true)}
-          title="ดูตารางจัดอันดับทั้งหมด"
-          aria-label="ดูตารางจัดอันดับทั้งหมด"
+          title={t('lb.viewAll')}
+          aria-label={t('lb.viewAll')}
         >
           <span style={{ fontSize: 12, width: 22, textAlign: 'center', color: myTheme.accent, fontWeight: 800, flexShrink: 0 }}>
             #{myRankForCurrentCat}
           </span>
 
-          <MiniTree theme={myTheme} size={26} />
+          <UserAvatar avatarUrl={myAvatarUrl} size={26} fallback={<MiniTree theme={myTheme} size={26} />} />
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
@@ -250,6 +254,7 @@ export default function LeaderboardPanel({
             knowledgeStack: myKnowledgeStack,
             healthStack: myHealthStack,
             emotionStack: myEmotionStack,
+            avatarUrl: myAvatarUrl ?? null,
           }}
           onClose={() => setFullOpen(false)}
           onPlayerClick={(p) => { setFullOpen(false); onPlayerClick(p); }}

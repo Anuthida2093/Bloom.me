@@ -7,6 +7,7 @@ import { computeCalorieTarget, loadMeals, totalCalories, MEALS_CHANGED_EVENT } f
 import { useStepHistory } from '../../hooks/useProgression'
 import { localDateKey } from '../../services/api/progression.api'
 import PageTour from '../tour/PageTour'
+import { useLanguage } from '../../context/LanguageContext'
 
 const STEP_JOURNEY_QUEST_CODE = 'phys-vitality-steps'
 
@@ -73,6 +74,7 @@ export default function QuestGateView({
 }: QuestGateViewProps) {
   const theme = THEME[category]
   const { userData } = useAppContext()
+  const { t, tv, language } = useLanguage()
   // วันนี้เดินถึงเป้าแล้ว → แถวเควสก้าวโชว์ "✅ ก้าวจริง · สำเร็จ" กดเปิดเควส = แผนที่เดิมที่เดินสำเร็จ (CompletedTripView)
   const stepHistory = useStepHistory()
   const todayKey = localDateKey()
@@ -131,7 +133,7 @@ export default function QuestGateView({
               key={q.code}
               className="quest-gate-view__row"
               disabled={locked && !stepSuccess}
-              title={stepSuccess ? 'ดูแผนที่ทริปที่เดินสำเร็จวันนี้' : moodGated ? 'เช็คอินอารมณ์ก่อนถึงจะเล่นได้' : q.titleTh}
+              title={stepSuccess ? t('questGate.viewTodayTrip') : moodGated ? t('questGate.moodFirstHint') : q.titleTh}
               onClick={() => onSelectQuest(q)}
             >
               <span className="quest-gate-view__row-icon">
@@ -152,28 +154,28 @@ export default function QuestGateView({
               {q.code === NUTRITION_QUEST_CODE && (
                 <span
                   className={`quest-gate-view__row-kcal${calorieTarget !== null && caloriesToday > calorieTarget ? ' is-over' : ''}`}
-                  title="แคลอรี่ที่ทานไปแล้ววันนี้"
+                  title={t('questGate.kcalTodayHint')}
                 >
-                  ทานไปแล้ว {caloriesToday.toLocaleString()}{calorieTarget !== null ? ` / ${calorieTarget.toLocaleString()}` : ''} kcal
+                  {tv('questGate.kcalToday', { eaten: caloriesToday.toLocaleString(), target: calorieTarget !== null ? ` / ${calorieTarget.toLocaleString()}` : '' })}
                 </span>
               )}
               {stepSuccess && (
                 <span className="quest-gate-view__row-status quest-gate-view__row-status--done quest-gate-view__row-status--steps">
-                  ✅ {stepSuccess.steps.toLocaleString()} ก้าว · สำเร็จ 🗺️
+                  {tv('questGate.stepsDone', { steps: stepSuccess.steps.toLocaleString() })}
                 </span>
               )}
               {q.isRepeatable && q.code !== STEP_JOURNEY_QUEST_CODE && (
                 <span
                   className="quest-gate-view__row-status quest-gate-view__row-status--repeat"
-                  title={q.maxPerDay ? `เล่นซ้ำได้วันนี้ ${playsToday}/${q.maxPerDay} ครั้ง` : 'เล่นซ้ำได้หลายครั้งต่อวัน'}
+                  title={q.maxPerDay ? tv('questGate.repeatToday', { n: playsToday, max: q.maxPerDay }) : t('questGate.repeatMany')}
                 >
                   🔁{q.maxPerDay ? ` ${playsToday}/${q.maxPerDay}` : ''}
                 </span>
               )}
-              {done && !stepSuccess && <span className="quest-gate-view__row-status quest-gate-view__row-status--done">✓ สำเร็จแล้ว</span>}
-              {!done && locked && !stepSuccess && <span className="quest-gate-view__row-status quest-gate-view__row-status--locked">🔒 ล็อกอยู่</span>}
+              {done && !stepSuccess && <span className="quest-gate-view__row-status quest-gate-view__row-status--done">{t('questGate.done')}</span>}
+              {!done && locked && !stepSuccess && <span className="quest-gate-view__row-status quest-gate-view__row-status--locked">{t('questGate.locked')}</span>}
               {!done && !locked && moodGated && (
-                <span className="quest-gate-view__row-status quest-gate-view__row-status--mood"><img src={BADGE_ICONS.checkin} className="icon-img" alt="" style={{ width: '2.2em', height: '2.2em', margin: '-.6em -.5em' }} /> เช็คอินก่อน</span>
+                <span className="quest-gate-view__row-status quest-gate-view__row-status--mood"><img src={BADGE_ICONS.checkin} className="icon-img" alt="" style={{ width: '2.2em', height: '2.2em', margin: '-.6em -.5em' }} /> {t('questGate.checkinFirst')}</span>
               )}
             </button>
           )
@@ -197,15 +199,15 @@ export default function QuestGateView({
             className="quest-gate-view__safety-banner quest-gate-view__screening-banner"
             data-tour="gate-screening"
             onClick={onOpenScreening}
-            title="แบบประเมินสุขภาพใจ 5 ข้อ"
+            title={t('questGate.screening')}
           >
             <img src={BADGE_ICONS.medicalBox} alt="" className="quest-gate-view__safety-banner-img" />
             <span className="quest-gate-view__safety-banner-text">
-              <strong>แบบประเมินสุขภาพใจ 5 ข้อ</strong>
+              <strong>{t('questGate.screening')}</strong>
               <small>
                 {lastScreeningAt
-                  ? `ทำล่าสุด ${new Date(lastScreeningAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} · กดเพื่อทำอีกครั้ง`
-                  : 'ยังไม่เคยทำ · ใช้เวลาประมาณ 1 นาที'}
+                  ? tv('questGate.screeningLast', { date: new Date(lastScreeningAt).toLocaleDateString(language === 'en' ? 'en-US' : 'th-TH', { day: 'numeric', month: 'short', year: 'numeric' }) })
+                  : t('questGate.screeningNever')}
               </small>
             </span>
           </button>
@@ -217,7 +219,7 @@ export default function QuestGateView({
             className="quest-gate-view__safety-banner"
             data-tour="gate-safety"
             onClick={onOpenSafetyNet}
-            title="ศูนย์ช่วยเหลือด้านสุขภาพจิต"
+            title={t('questGate.safetyNet')}
           >
             <span className="quest-gate-view__safety-banner-icon">{SAFETY_NET_CONTACTS[0].icon}</span>
             <span className="quest-gate-view__safety-banner-text">

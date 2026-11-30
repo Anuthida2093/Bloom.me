@@ -184,7 +184,7 @@ export default function SettingsModal({
         </Section>
 
         {/* [เพิ่มตามที่ระบุ] เลือกวิดีโอพื้นหลังหน้า Home (5 แบบ) — ดูตัวอย่างหน้า Home จำลองได้ก่อนตั้ง */}
-        <Section label="พื้นหลังหน้า Home" index={1} accent={theme.accent}>
+        <Section label={t('settings.homeBackground')} index={1} accent={theme.accent}>
           <HomeBackgroundPicker />
         </Section>
 
@@ -321,7 +321,7 @@ export default function SettingsModal({
           <div className="settings-account-grid">
             {/* ล้างสถานะ "ดูแล้ว" ของทัวร์ทุกหน้า แล้วปิดหน้าตั้งค่า → ทัวร์หน้า Home เล่นใหม่ทันที */}
             <div data-tour="settings-replay-tour">
-              <SettingBtn icon="🧭" label="ดูวิธีใช้งานอีกครั้ง" onClick={() => { resetTours(userData.id); onClose?.() }} accent={theme.accent} />
+              <SettingBtn icon="🧭" label={t('settings.replayTour')} onClick={() => { resetTours(userData.id); onClose?.() }} accent={theme.accent} />
             </div>
             <SettingBtn icon="🗑️" label={t('settings.deactivateOrDelete')} onClick={() => setDeleteStep(1)} accent={theme.accent} />
           </div>
@@ -422,7 +422,7 @@ export default function SettingsModal({
       {activeSubModal === 'notifications' && (
         <SubModalTemplate title={t('settings.notifications')} onClose={() => setActiveSubModal(null)} accent={theme.accent}>
           <MockToggleSettings
-            options={['แจ้งเตือนเมื่อถึงเวลาทำเควส', 'สรุปสถิติประจำสัปดาห์', 'รับข่าวสารอัปเดตระบบ']}
+            options={[t('settings.notif.questTime'), t('settings.notif.weekly'), t('settings.notif.news')]}
             accent={theme.accent}
           />
         </SubModalTemplate>
@@ -431,7 +431,7 @@ export default function SettingsModal({
       {activeSubModal === 'privacy' && (
         <SubModalTemplate title={t('settings.privacy')} onClose={() => setActiveSubModal(null)} accent={theme.accent}>
           <MockToggleSettings
-            options={['อนุญาตให้ผู้อื่นเห็นระดับต้นไม้ (Leaderboard)', 'แสดงข้อมูล MBTI ของฉัน', 'แชร์ประวัติอารมณ์แบบไม่ระบุตัวตนเพื่อพัฒนาระบบ']}
+            options={[t('settings.privacy.leaderboard'), t('settings.privacy.mbti'), t('settings.privacy.moodShare')]}
             accent={theme.accent}
           />
         </SubModalTemplate>
@@ -441,10 +441,9 @@ export default function SettingsModal({
         <SubModalTemplate title={t('settings.security')} onClose={() => setActiveSubModal(null)} accent={theme.accent}>
           <ChangePasswordForm accent={theme.accent} onChangePassword={onChangePassword} onDone={() => setActiveSubModal(null)} />
           <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px dashed var(--border)' }}>
-            <div style={{ fontWeight: 800, fontSize: 'var(--fs-sm)', color: 'var(--text-sub)', marginBottom: 10 }}>💻 อุปกรณ์ที่เข้าสู่ระบบ</div>
+            <div style={{ fontWeight: 800, fontSize: 'var(--fs-sm)', color: 'var(--text-sub)', marginBottom: 10 }}>{t('settings.devicesTitle')}</div>
             <div style={{ padding: 14, borderRadius: 12, background: SETTINGS_SOFT_TINT, fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
-              เร็วๆ นี้ ฟีเจอร์นี้ต้องมีระบบ session ฝั่ง backend จริงถึงจะแสดงรายการอุปกรณ์/
-              ตำแหน่งที่ล็อกอินอยู่ได้ถูกต้อง (mock ปัจจุบันมี session เดียวเสมอ)
+              {t('settings.devicesSoon')}
             </div>
           </div>
         </SubModalTemplate>
@@ -671,6 +670,7 @@ const SETTINGS_HERO_BG = 'linear-gradient(135deg, color-mix(in srgb, var(--g400)
  *  แต่ section ต่างๆ เรียงเป็นกริด 2 คอลัมน์ (ดู .settings-grid) เพื่อใช้พื้นที่ที่กว้างขึ้นจริง
  *  ไม่ใช่แค่เพิ่มระยะขอบว่างๆ */
 export function Overlay({ children, onClose }: { children: ReactNode; onClose: () => void; accent?: string }) {
+  const { t } = useLanguage()
   useLockBodyScroll()
   useEscapeKey(onClose)
   return (
@@ -679,8 +679,8 @@ export function Overlay({ children, onClose }: { children: ReactNode; onClose: (
       {/* ปุ่มปิด (กากบาท) ลอยมุมขวาบน — แบบเดียวกับหน้าโปรไฟล์ (ProfilePage.tsx) */}
       <button
         onClick={onClose}
-        title="ปิด"
-        aria-label="ปิดหน้าตั้งค่า"
+        title={t('common.close')}
+        aria-label={t('settings.closeAria')}
         style={{
           position: 'fixed', top: 14, right: 14, zIndex: 20, width: 44, height: 44, borderRadius: 99,
           border: 'none', background: 'var(--bg-card)', boxShadow: 'var(--sh-card)',
@@ -765,6 +765,7 @@ function SubModalTemplate({ title, onClose, children }: { title: string, onClose
 // ProfileSettingsForm: ดึงข้อมูลตอนสมัคร (userData) มาแสดง และเพิ่มเอฟเฟกต์ Focus
 // ----------------------------------------------------------------------
 function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent: string, onSave: (d: Partial<UserData>) => void }) {
+  const { t } = useLanguage()
   // นำข้อมูล UserData มาใส่เป็นค่าเริ่มต้นให้ฟอร์ม
   const [formData, setFormData] = useState({
     email: userData.email || '',
@@ -869,24 +870,24 @@ function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent:
           background: 'var(--n200)', display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontFamily: 'var(--font-display)', fontSize: 24, color: 'var(--text-sub)',
         }}>
-          {avatarUrl ? <img src={avatarUrl} alt="รูปโปรไฟล์" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (formData.username.trim().charAt(0).toUpperCase() || '?')}
+          {avatarUrl ? <img src={avatarUrl} alt={t('settings.profile.avatarAlt')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (formData.username.trim().charAt(0).toUpperCase() || '?')}
         </div>
         <div>
           <button
             type="button" onClick={() => avatarInputRef.current?.click()}
             style={{ minHeight: 44, padding: '9px 18px', borderRadius: 999, border: `1.5px solid ${SETTINGS_GOLD}`, background: 'transparent', color: 'var(--text)', fontWeight: 700, fontSize: 'var(--fs-sm)' }}
           >
-            🖼️ เปลี่ยนรูปโปรไฟล์
+            {t('settings.profile.changeAvatar')}
           </button>
           <input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarChange} hidden />
         </div>
       </div>
 
-      <label style={labelStyle}>อีเมล</label>
-      <input type="email" name="email" value={formData.email} readOnly style={lockedFieldStyle} title="อีเมลเปลี่ยนไม่ได้ ใช้เป็นตัวยืนยันตัวตนหลักของบัญชี" />
-      <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--n300)', marginTop: -10, marginBottom: 14 }}>อีเมลใช้ยืนยันตัวตนของบัญชี ไม่สามารถแก้ไขได้</p>
+      <label style={labelStyle}>{t('auth.email')}</label>
+      <input type="email" name="email" value={formData.email} readOnly style={lockedFieldStyle} title={t('settings.profile.emailLockedHint')} />
+      <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--n300)', marginTop: -10, marginBottom: 14 }}>{t('settings.profile.emailLocked')}</p>
 
-      <label style={labelStyle}>ชื่อผู้ใช้ (Username)</label>
+      <label style={labelStyle}>{t('settings.profile.username')}</label>
       <input type="text" name="username" value={formData.username} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur} style={fieldStyle} required />
       {/* [แก้รอบนี้] ช่อง "เปลี่ยนรหัสผ่าน" เดิมตรงนี้ไม่เคยทำงานจริง (formData.password ไม่มีทาง
           ไปถึง userApi ไหนเลย — onSave ส่งเข้า updateProfile ที่แก้เฉพาะ UserData ซึ่งไม่มี field
@@ -895,31 +896,31 @@ function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent:
 
       {/* [ใหม่ — ข้อ 5b] รายละเอียด/แนะนำตัว — ใช้ field เดียวกับ userData.bio ที่ StoryProfilePage
           แสดงอยู่แล้ว (จุดนี้คือที่แก้จริง ไม่มีฟอร์มแยกซ้ำใน Story อีกต่อไป) */}
-      <label style={labelStyle}>รายละเอียด/แนะนำตัว</label>
+      <label style={labelStyle}>{t('settings.profile.bio')}</label>
       <textarea
         name="bio" value={formData.bio} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur}
-        placeholder="เล่าเกี่ยวกับตัวคุณสั้นๆ..." rows={3}
+        placeholder={t('settings.profile.bioPlaceholder')} rows={3}
         style={{ ...fieldStyle, resize: 'vertical', fontFamily: 'var(--font-display)' }}
       />
 
-      <label style={labelStyle}>วันเกิด</label>
+      <label style={labelStyle}>{t('settings.profile.birthDate')}</label>
       <input type="date" name="birthDate" value={formData.birthDate} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur} style={fieldStyle} />
 
       {/* [ใหม่] เพศ — วางไว้ใกล้ส่วนสูง/น้ำหนักตามที่ระบุ เพราะใช้ร่วมกันเลือกภาพ "รูปร่างของคุณ"
           ในหน้าโปรไฟล์ (ดู getBodyTypeImagePath ใน bodyTypeAssets.ts) แก้ไขได้ปกติ ไม่ล็อกแบบ MBTI */}
-      <label style={labelStyle}>เพศ</label>
+      <label style={labelStyle}>{t('auth.gender')}</label>
       <select name="gender" value={formData.gender} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur} style={fieldStyle}>
-        <option value="FEMALE">หญิง</option>
-        <option value="MALE">ชาย</option>
+        <option value="FEMALE">{t('auth.female')}</option>
+        <option value="MALE">{t('auth.male')}</option>
       </select>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div>
-          <label style={labelStyle}>ส่วนสูง (ซม.)</label>
+          <label style={labelStyle}>{t('auth.heightCm')}</label>
           <input type="number" name="height" value={formData.height} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur} style={fieldStyle} />
         </div>
         <div>
-          <label style={labelStyle}>น้ำหนัก (กก.)</label>
+          <label style={labelStyle}>{t('auth.weightKg')}</label>
           <input type="number" name="weight" value={formData.weight} onChange={handleChange} onFocus={handleFieldFocus} onBlur={handleFieldBlur} style={fieldStyle} />
         </div>
       </div>
@@ -950,7 +951,7 @@ function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent:
       </select>
       {mbtiAlreadySet && (
         <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--n300)', marginTop: -10, marginBottom: 14 }}>
-          MBTI ตั้งได้ครั้งเดียว ธีมต้นไม้และสถิติที่สะสมไว้ผูกกับ MBTI นี้อยู่แล้ว
+          {t('settings.profile.mbtiLocked')}
         </p>
       )}
 
@@ -967,7 +968,7 @@ function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent:
           marginBottom: 14,
         }}
       >
-        <span>{isProfilePrivate ? '🔒 ปิดโปรไฟล์อยู่ คนอื่นดูโปรไฟล์เราไม่ได้' : '🔓 เปิดโปรไฟล์อยู่ คนอื่นดูโปรไฟล์เราได้'}</span>
+        <span>{isProfilePrivate ? t('settings.profile.private') : t('settings.profile.public')}</span>
         <span style={{ width: 52, height: 30, flexShrink: 0, borderRadius: 99, position: 'relative', background: isProfilePrivate ? SETTINGS_ON : 'var(--n200)', transition: 'background .25s' }}>
           <span className="settings-toggle-knob" style={{ position: 'absolute', top: 3, left: isProfilePrivate ? 25 : 3, width: 24, height: 24, borderRadius: '50%', background: 'var(--fixed-white)', boxShadow: '0 1px 3px var(--glass-b-30)' }} />
         </span>
@@ -979,7 +980,7 @@ function ProfileSettingsForm({ userData, onSave }: { userData: UserData, accent:
         onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-2px)'}
         onMouseLeave={e => e.currentTarget.style.transform = 'none'}
       >
-        บันทึกข้อมูลโปรไฟล์
+        {t('settings.profile.save')}
       </button>
     </form>
   )
@@ -993,6 +994,7 @@ function ChangePasswordForm({ onChangePassword, onDone }: {
   onChangePassword?: (data: { currentPassword: string; newPassword: string }) => Promise<void>
   onDone: () => void
 }) {
+  const { t } = useLanguage()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -1014,16 +1016,16 @@ function ChangePasswordForm({ onChangePassword, onDone }: {
 
     const strengthIssue = validatePasswordStrength(newPassword)
     if (strengthIssue) { setErrorMessage(strengthIssue); return }
-    if (newPassword !== confirmPassword) { setErrorMessage('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน'); return }
+    if (newPassword !== confirmPassword) { setErrorMessage(t('settings.pw.mismatch')); return }
 
     setIsSubmitting(true)
     try {
       await onChangePassword?.({ currentPassword, newPassword })
-      setSuccessMessage('เปลี่ยนรหัสผ่านสำเร็จแล้ว')
+      setSuccessMessage(t('settings.pw.success'))
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
       window.setTimeout(onDone, 1200)
     } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.userMessage : 'เปลี่ยนรหัสผ่านไม่สำเร็จ ลองอีกครั้ง')
+      setErrorMessage(err instanceof ApiError ? err.userMessage : t('settings.pw.failed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -1031,13 +1033,13 @@ function ChangePasswordForm({ onChangePassword, onDone }: {
 
   return (
     <form onSubmit={handleSubmit}>
-      <label style={labelStyle}>รหัสผ่านปัจจุบัน</label>
+      <label style={labelStyle}>{t('settings.currentPassword')}</label>
       <PasswordInput value={currentPassword} onChange={setCurrentPassword} placeholder="••••••••" required style={fieldStyle} />
 
-      <label style={labelStyle}>รหัสผ่านใหม่</label>
-      <PasswordInput value={newPassword} onChange={setNewPassword} placeholder="อย่างน้อย 8 ตัวอักษร มีตัวอักษรและตัวเลข" required style={fieldStyle} />
+      <label style={labelStyle}>{t('settings.pw.new')}</label>
+      <PasswordInput value={newPassword} onChange={setNewPassword} placeholder={t('auth.passwordHint')} required style={fieldStyle} />
 
-      <label style={labelStyle}>ยืนยันรหัสผ่านใหม่</label>
+      <label style={labelStyle}>{t('settings.pw.confirm')}</label>
       <PasswordInput value={confirmPassword} onChange={setConfirmPassword} placeholder="••••••••" required style={fieldStyle} />
 
       {errorMessage && <div style={{ marginBottom: 14, fontSize: 'var(--fs-xs)', color: '#c0392b', fontWeight: 700 }}>⚠️ {errorMessage}</div>}
@@ -1052,13 +1054,14 @@ function ChangePasswordForm({ onChangePassword, onDone }: {
           opacity: isSubmitting ? 0.6 : 1,
         }}
       >
-        {isSubmitting ? 'กำลังบันทึก...' : 'เปลี่ยนรหัสผ่าน'}
+        {isSubmitting ? t('common.saving') : t('settings.pw.submit')}
       </button>
     </form>
   )
 }
 
 function MockToggleSettings({ options }: { options: string[], accent: string }) {
+  const { t } = useLanguage()
   const [states, setStates] = useState(options.map(() => true))
   const toggle = (index: number) => setStates(prev => prev.map((s, i) => i === index ? !s : s))
 
@@ -1071,7 +1074,7 @@ function MockToggleSettings({ options }: { options: string[], accent: string }) 
         </label>
       ))}
       <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--n300)', textAlign: 'center', marginTop: 20 }}>
-        * การตั้งค่านี้จะถูกบันทึกลงในระบบโดยอัตโนมัติ
+        {t('settings.autoSaveNote')}
       </div>
     </div>
   )

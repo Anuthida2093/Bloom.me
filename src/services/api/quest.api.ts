@@ -102,10 +102,73 @@ export async function getQuestLogs(): Promise<QuestLogEntry[]> {
   return res.data.map(toQuestLogEntry)
 }
 
+/** รหัส error ฝั่งหน้าเว็บของเควสถ่ายรูป (โหมด live) — ProgressContext ใช้แยกแสดงข้อความให้ผู้ใช้ */
+export const QUEST_PHOTO_ERROR_CODES = { missing: 'QUEST_PHOTO_MISSING', uploadFailed: 'QUEST_PHOTO_UPLOAD_FAILED' } as const
+
+/** จำนวนรูปที่เควสต้องส่ง — config.requiresPhotos (ตรงกับ Quest.config ของ backend) · เควส PHOTO ที่ไม่ระบุ = 1 · อื่นๆ = 0 */
+export function requiredPhotoCount(questCode: string): number {
+  const def = findQuestByCode(questCode)
+  const configured = def?.config?.requiresPhotos
+  if (typeof configured === 'number' && configured > 0) return Math.floor(configured)
+  return def?.controlType === 'PHOTO' ? 1 : 0
+}
+
+const PHOTO_EXTS = ['jpg', 'jpeg', 'png', 'webp'] as const
+
+/** [โหมด live] อัปโหลดรูปหลักฐานเควส 1 รูป: data URL → Blob → POST /quests/photo-upload-url → PUT ไป signedUrl → คืน path */
+async function uploadQuestPhoto(photo: string): Promise<string> {
+  const fail = (detail?: unknown) =>
+    new ApiError(0, 'อัปโหลดรูปไม่สำเร็จ เควสนี้ยังไม่ถูกนับว่าสำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองทำใหม่อีกครั้ง',
+      { error: { code: QUEST_PHOTO_ERROR_CODES.uploadFailed }, cause: detail })
+  let blob: Blob
+  try {
+    blob = await (await fetch(photo)).blob()
+  } catch (error) { throw fail(error) }
+  const subtype = (blob.type.split('/')[1] ?? '').toLowerCase()
+  const fileExt = PHOTO_EXTS.find((e) => e === subtype) ?? 'jpg'
+  let signed: { signedUrl: string; path: string }
+  try {
+    signed = await http.post<{ signedUrl: string; path: string }>('/quests/photo-upload-url', { fileExt })
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) throw error
+    throw fail(error)
+  }
+  let upload: Response
+  try {
+    upload = await fetch(signed.signedUrl, { method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg' }, body: blob })
+  } catch (error) { throw fail(error) }
+  if (!upload.ok) throw fail({ status: upload.status })
+  return signed.path
+}
+
+/** [โหมด live] แทน payload.photos (data URL/URL ที่เกมส่งมา) ด้วย payload.photoPaths ที่อัปโหลดแล้ว
+ *  จำนวนรูปที่ส่ง = requiresPhotos ของเควส — รูปไม่ครบ/อัปโหลดล้มเหลว → throw (ไม่เรียก /quest-logs/complete) */
+async function withUploadedPhotos(questCode: string, payload: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
+  const required = requiredPhotoCount(questCode)
+  const { photos, ...rest } = payload ?? {}
+  if (required === 0) return payload ? rest : undefined
+  const list = Array.isArray(photos) ? photos.filter((p): p is string => typeof p === 'string' && p.length > 0) : []
+  if (list.length < required) {
+    throw new ApiError(400, 'ยังไม่มีรูปยืนยันครบตามที่เควสกำหนด เควสนี้ยังไม่ถูกนับว่าสำเร็จ ลองถ่ายรูปใหม่อีกครั้ง',
+      { error: { code: QUEST_PHOTO_ERROR_CODES.missing } })
+  }
+  const photoPaths: string[] = []
+  for (const photo of list.slice(0, required)) photoPaths.push(await uploadQuestPhoto(photo))
+  return { ...rest, photoPaths }
+}
+
 export async function completeQuest(input: CompleteQuestPayload): Promise<CompleteQuestResult> {
-  const { questCode, payload } = input
+  const { questCode } = input
 
   if (isMockMode()) {
+    // payload.photos (รูปจากเกมถ่ายรูป) ใช้เฉพาะโหมด live — ตัดทิ้งให้ mock เก็บ log เหมือนเดิมทุกประการ
+    // (ไม่เอา data URL ขนาดใหญ่ไปเก็บใน storage ของเครื่อง)
+    let payload = input.payload
+    if (payload && 'photos' in payload) {
+      const { photos: _photos, ...rest } = payload
+      void _photos
+      payload = Object.keys(rest).length > 0 ? rest : undefined
+    }
     await mockDelay()
     const def = findQuestByCode(questCode) ?? MOOD_CHECKIN_QUESTS.find((q) => q.code === questCode)
     const category = def?.category ?? guessCategory(questCode)
@@ -234,7 +297,11 @@ export async function completeQuest(input: CompleteQuestPayload): Promise<Comple
 
   // backend: POST /api/quest-logs/complete → { log, user } (user เป็น select ย่อย) — เติม field
   // ที่ขาดจากโปรไฟล์เต็ม ให้หน้าจอได้ stack/เลเวลล่าสุดครบ
-  const res = await http.post<{ log: Record<string, unknown>; user: Record<string, unknown>; exchangeCard?: string | null; learningGift?: LearningGift | null }>('/quest-logs/complete', input)
+  // เควสถ่ายรูป: อัปโหลดรูปขึ้น storage ก่อน แล้วส่งแค่ payload.photoPaths (ไม่ส่ง data URL ดิบ)
+  const payload = await withUploadedPhotos(questCode, input.payload)
+  const body: CompleteQuestPayload = { ...input, ...(payload ? { payload } : {}) }
+  if (!payload) delete body.payload
+  const res = await http.post<{ log: Record<string, unknown>; user: Record<string, unknown>; exchangeCard?: string | null; learningGift?: LearningGift | null }>('/quest-logs/complete', body)
   return { log: toQuestLogEntry(res.log), user: toUserData(res.user, await getMe()), exchangeCard: res.exchangeCard ?? null, learningGift: res.learningGift ?? null }
 }
 

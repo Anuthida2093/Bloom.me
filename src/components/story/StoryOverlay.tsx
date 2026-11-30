@@ -15,7 +15,7 @@ import StoryProfilePage from './StoryProfilePage'
 import OtherProfileView from './OtherProfileView'
 import FriendsListPanel from './FriendsListPanel'
 import ChatListPage from './ChatListPage'
-import { MOCK_LEADERBOARD_PLAYERS } from '../../config/leaderboardData'
+import { useSocialProfiles } from '../../hooks/useSocialProfiles'
 import ChatThreadPage from './ChatThreadPage'
 import ContentSettingsPage from './ContentSettingsPage'
 import PostListPage from './PostListPage'
@@ -62,6 +62,7 @@ export default function StoryOverlay({ onClose, onViewTree, onEditProfile, initi
     searchQuery, setSearchQuery,
     viewProfileTarget, clearViewProfileTarget, showPrivacyToast, dismissPrivacyToast,
   } = useSocial()
+  const { resolve: resolveProfile } = useSocialProfiles()
 
   // [แก้บั๊กจากการทดสอบจริง] viewProfileTarget อยู่ใน SocialContext (คงอยู่ข้าม mount/unmount
   // ของ StoryOverlay) — ถ้าปิด Story ระหว่างเปิดดูโปรไฟล์คนอื่นค้างอยู่ (เช่นกด "ดูต้นไม้" ซึ่ง
@@ -164,7 +165,7 @@ export default function StoryOverlay({ onClose, onViewTree, onEditProfile, initi
                 onBack={() => setChatWith(null)}
                 onOpenPost={setOpenedPostId}
                 onViewTree={(id) => {
-                  const player = MOCK_LEADERBOARD_PLAYERS.find((pl) => pl.id === id)
+                  const player = resolveProfile(id).player
                   if (player) handleViewTree(player)
                 }}
               />

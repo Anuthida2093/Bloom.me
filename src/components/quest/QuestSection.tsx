@@ -89,7 +89,7 @@ export default function QuestSection({
   const sfxOpts = { volume: settings.sfxVolume, enabled: settings.soundEnabled }
 
   const [activeTab, setActiveTab] = useState<QuestTabId>(initialTab)
-  const { t } = useLanguage()
+  const { t, tv } = useLanguage()
   const [playingQuest, setPlayingQuest] = useState<QuestDef | null>(null)
   /** ป็อบอัพแจ้งเหตุผลที่กดเควสไม่ได้ (ล็อก/ทำแล้ววันนี้) */
   const [questNotice, setQuestNotice] = useState<{ icon: string; message: string; title?: string; iconImg?: string } | null>(null)
@@ -211,27 +211,27 @@ export default function QuestSection({
   const getLockReason = (q: QuestDef): string | null => {
     // ก้าวเพื่อสุขภาพ: ทำครบวันนี้แล้วยังเปิดดูแผนที่ที่เดินสำเร็จได้ (ในเกมไม่ให้เริ่มทริปใหม่ซ้ำ)
     if (q.maxPerDay && getTodayCompletionCount(q.code) >= q.maxPerDay && q.code !== 'phys-vitality-steps') {
-      return `ทำครบโควตาวันนี้แล้ว (${q.maxPerDay}/${q.maxPerDay}) พรุ่งนี้มาใหม่นะ`
+      return tv('quest.lock.dailyLimit', { n: q.maxPerDay })
     }
     if (q.isLocked && completedDailyCount < (q.unlockAfterQuestCount ?? 1)) {
-      return `ต้องทำเควสประจำวันให้ครบ ${q.unlockAfterQuestCount ?? 1} ข้อก่อน`
+      return tv('quest.lock.needDaily', { n: q.unlockAfterQuestCount ?? 1 })
     }
     if (q.unlockStreakDays && userData.streak < q.unlockStreakDays) {
-      return `ปลดล็อกเมื่อเข้าแอปต่อเนื่องครบ ${q.unlockStreakDays} วัน (ตอนนี้ ${userData.streak} วัน)`
+      return tv('quest.lock.streak', { n: q.unlockStreakDays, current: userData.streak })
     }
     if (!q.isLocked && isRequiredQuestsIncomplete(q)) {
       // [แก้ตามที่ระบุ] เควสเสริมบอกชื่อเควสที่ต้องทำก่อน (ด่านหลักใช้ข้อความเดิม)
       const isSide = catalog.side.some((s) => s.code === q.code)
       if (isSide) {
-        const names = (q.requiresQuestIds ?? []).map((code) => `"${findQuestByCode(code)?.titleTh ?? code}"`).join(' และ ')
-        return `ปลดล็อกเมื่อทำ ${names} สำเร็จวันนี้`
+        const names = (q.requiresQuestIds ?? []).map((code) => `"${findQuestByCode(code)?.titleTh ?? code}"`).join(t('quest.lock.and'))
+        return tv('quest.lock.requires', { names })
       }
-      return 'ต้องทำด่านก่อนหน้าในเส้นทางนี้ให้สำเร็จก่อน'
+      return t('quest.lock.previousStage')
     }
     if (q.energyLevel === 'HIGH') {
-      if (atRisk) return 'พักเควสหนักไว้ก่อน ผลประเมินสุขภาพใจล่าสุดบอกว่าควรพัก'
-      if (overFocusQuota) return 'วันนี้โฟกัสครบโควตาแล้ว พักสายตาและสมองก่อนดีกว่า'
-      if (inCurfew) return 'อยู่ในช่วงตัดจอก่อนนอนที่คุณตั้งไว้เอง'
+      if (atRisk) return t('quest.lock.atRisk')
+      if (overFocusQuota) return t('quest.lock.focusQuota')
+      if (inCurfew) return t('quest.lock.curfew')
     }
     return null
   }
@@ -254,13 +254,13 @@ export default function QuestSection({
     // จึงกดแล้วไม่มีอะไรเกิดขึ้นเลย ตอนนี้เปิดหน้าข้อมูลของมันได้ (หน้านั้นปิดด้วย exit ไม่ให้รางวัลซ้ำ)
     const lockReason = getLockReason(q)
     // [แก้ตามที่ระบุ] ป็อปอัปเควสที่ยังล็อก ใช้รูปของเควสนั้นแทนแม่กุญแจ 🔒
-    if (lockReason) { setQuestNotice({ icon: q.icon, iconImg: QUEST_ICONS[q.code], title: 'ยังเล่นไม่ได้', message: `${q.titleTh}
+    if (lockReason) { setQuestNotice({ icon: q.icon, iconImg: QUEST_ICONS[q.code], title: t('quest.notice.lockedTitle'), message: `${q.titleTh}
 ${lockReason}` }); return }
     // [แก้ตามที่ระบุ] เควสแคลอรี่ตาม BMI ถ่ายบันทึกมื้อได้เรื่อยๆ ทั้งวัน — ทำสำเร็จแล้วก็ยังเข้าได้
     // (ข้างในซ่อนปุ่มรับรางวัลซ้ำเอง ดู BalancedNutrientsQuest.tsx)
     if (!q.maxPerDay && isCompleted(q.code) && !REOPENABLE_WHEN_DONE.includes(q.code)) {
-      setQuestNotice({ icon: '✅', iconImg: QUEST_ICONS[q.code], title: 'ภารกิจสำเร็จแล้ว', message: `${q.titleTh}
-ทำสำเร็จแล้ววันนี้ กลับมาเล่นใหม่พรุ่งนี้นะ` })
+      setQuestNotice({ icon: '✅', iconImg: QUEST_ICONS[q.code], title: t('quest.notice.doneTitle'), message: `${q.titleTh}
+${t('quest.notice.doneToday')}` })
       return
     }
     openQuest(q)
@@ -326,7 +326,7 @@ ${lockReason}` }); return }
           {specialQuest ? specialQuest.titleTh : t(`questZone.${activeTab}`)}
         </span>
       </div>
-      <button onClick={onClose} title="ปิด" className="quest-section-close-btn" data-tour="quest-section-close"><img src={BADGE_ICONS.close} className="icon-img" alt="" /></button>
+      <button onClick={onClose} title={t('common.close')} className="quest-section-close-btn" data-tour="quest-section-close"><img src={BADGE_ICONS.close} className="icon-img" alt="" /></button>
 
       <QuestRewardCelebration data={celebration} onDone={() => setCelebration(null)} />
       <GameAlert open={questNotice !== null} icon={questNotice?.icon} iconImg={questNotice?.iconImg} title={questNotice?.title} message={questNotice?.message ?? ''} onClose={() => setQuestNotice(null)} />

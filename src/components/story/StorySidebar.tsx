@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useUser } from '../../context/UserContext'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   StorySidebar — คอลัมน์ขวา (หน้า 1 ของ wireframe): การ์ดโปรไฟล์ + ปุ่มเมนู
@@ -42,7 +43,7 @@ export default function StorySidebar({ onNavigate, active }: StorySidebarProps) 
   return (
     <>
       <button className="story-sidebar__profile-card" onClick={() => onNavigate('profile')}>
-        <div className="story-avatar">{initialOf(userData.username)}</div>
+        <div className="story-avatar"><UserAvatar avatarUrl={userData.avatarUrl} fallback={initialOf(userData.username)} /></div>
         <div style={{ fontWeight: 700 }}>{userData.username}</div>
       </button>
       <div className="story-grid">

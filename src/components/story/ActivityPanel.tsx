@@ -4,6 +4,7 @@ import { useSocial } from '../../context/SocialContext'
 import { usePosts } from '../../context/PostContext'
 import PostCard from './PostCard'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   ActivityPanel — [แก้รอบนี้ — ข้อ 14] หน้ากิจกรรมเต็มจอ (ไม่ใช่ popup ลอยกลางจอแบบเดิม)
@@ -82,7 +83,7 @@ export default function ActivityPanel({ onBack }: { onBack: () => void }) {
                   tabIndex={clickable ? 0 : undefined}
                 >
                   <div className="story-activity-row__avatar-wrap">
-                    <div className="story-avatar story-avatar--sm">{initialOf(item.actorName)}</div>
+                    <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={item.actorAvatarUrl} fallback={initialOf(item.actorName)} /></div>
                     <span className="story-activity-row__badge">{ICON_FOR[item.type]}</span>
                   </div>
                   <div className="story-activity-row__body">

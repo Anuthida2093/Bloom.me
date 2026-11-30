@@ -2,10 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { useSocial } from '../../context/SocialContext'
-import { MOCK_LEADERBOARD_PLAYERS, type LeaderboardPlayer } from '../../config/leaderboardData'
+import type { LeaderboardPlayer } from '../../config/leaderboardData'
+import { useSocialProfiles, type SocialProfile } from '../../hooks/useSocialProfiles'
+import { WaterStreakChip } from './FriendWater'
 import './FriendsPage.css'
 import { BADGE_ICONS } from '../../config/iconAssets'
 import PageTour from '../tour/PageTour'
+import { useLanguage } from '../../context/LanguageContext'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   FriendsPage — [ไฟล์ใหม่ — ข้อ B] หน้า "เพื่อน" เปิดจากปุ่มมุมขวาล่างของ Dashboard (👥)
@@ -29,7 +33,7 @@ import PageTour from '../tour/PageTour'
 
 type SortOrder = 'newest' | 'oldest'
 
-const SORT_LABEL: Record<SortOrder, string> = { newest: 'ใหม่สุด', oldest: 'เก่าสุด' }
+const SORT_LABEL_KEY = { newest: 'friends.sortNewest', oldest: 'friends.sortOldest' } as const
 
 function mockRelationshipMeta(playerId: string) {
   let hash = 0
@@ -49,7 +53,9 @@ export default function FriendsPage({ onBack, onViewPlayer }: FriendsPageProps) 
   useLockBodyScroll()
   useEscapeKey(onBack)
 
-  const { following } = useSocial()
+  const { following, followers } = useSocial()
+  const { resolveMany, nameOf, isMock } = useSocialProfiles()
+  const { t } = useLanguage()
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest')
   const [query, setQuery] = useState('')
   const [sortMenuOpen, setSortMenuOpen] = useState(false)
@@ -65,23 +71,32 @@ export default function FriendsPage({ onBack, onViewPlayer }: FriendsPageProps) 
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [sortMenuOpen])
 
-  const rows = useMemo(() => {
+  const rows = useMemo<{ profile: SocialProfile; isMutual: boolean }[]>(() => {
     const q = query.trim().toLowerCase()
-    const list = MOCK_LEADERBOARD_PLAYERS
-      .filter((p) => following.includes(p.id))
-      .map((p) => ({ player: p, ...mockRelationshipMeta(p.id) }))
-      .filter((r) => r.player.username.toLowerCase().includes(q))
-    list.sort((a, b) => (sortOrder === 'newest' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt))
-    return list
-  }, [following, query, sortOrder])
+    const matches = (profile: SocialProfile) => (profile.username ?? '').toLowerCase().includes(q)
+    if (isMock) {
+      // โหมด mock: พฤติกรรมเดิมทุกประการ (สถานะ/วันที่ติดตามจำลองจาก mockRelationshipMeta)
+      const list = resolveMany(following)
+        .map((profile) => ({ profile, ...mockRelationshipMeta(profile.id) }))
+        .filter((r) => matches(r.profile))
+      list.sort((a, b) => (sortOrder === 'newest' ? b.createdAt - a.createdAt : a.createdAt - b.createdAt))
+      return list
+    }
+    // โหมด live: รายชื่อจาก GET /social/following · เพื่อน = อยู่ใน GET /social/followers ด้วย
+    // backend ไม่ส่งวันที่เริ่มติดตาม จึงไม่เรียงใหม่ (คงลำดับที่เซิร์ฟเวอร์ส่งมา) และซ่อนตัวเลือกเรียง
+    return resolveMany(following)
+      .map((profile) => ({ profile, isMutual: followers.includes(profile.id) }))
+      .filter((r) => !q || matches(r.profile))
+  }, [following, followers, query, sortOrder, isMock, resolveMany])
 
   return (
     <div className="friends-page">
       <PageTour tourId="friends" />
       <div className="friends-page__head">
-        <button className="friends-page__back" onClick={onBack} aria-label="กลับ"><img src={BADGE_ICONS.back} className="icon-img" alt="" /></button>
-        <h1 className="friends-page__title">เพื่อน</h1>
+        <button className="friends-page__back" onClick={onBack} aria-label={t('common.back')}><img src={BADGE_ICONS.back} className="icon-img" alt="" /></button>
+        <h1 className="friends-page__title">{t('home.friends')}</h1>
 
+        {isMock && (
         <div className="friends-page__sort" ref={sortMenuRef}>
           <button
             type="button"
@@ -90,11 +105,11 @@ export default function FriendsPage({ onBack, onViewPlayer }: FriendsPageProps) 
             aria-expanded={sortMenuOpen}
             onClick={() => setSortMenuOpen((v) => !v)}
           >
-            {SORT_LABEL[sortOrder]} <span className="friends-page__sort-caret" aria-hidden="true">▾</span>
+            {t(SORT_LABEL_KEY[sortOrder])} <span className="friends-page__sort-caret" aria-hidden="true">▾</span>
           </button>
           {sortMenuOpen && (
             <div className="friends-page__sort-menu" role="listbox">
-              {(Object.keys(SORT_LABEL) as SortOrder[]).map((order) => (
+              {(Object.keys(SORT_LABEL_KEY) as SortOrder[]).map((order) => (
                 <button
                   key={order}
                   type="button"
@@ -103,19 +118,20 @@ export default function FriendsPage({ onBack, onViewPlayer }: FriendsPageProps) 
                   className={`friends-page__sort-option${sortOrder === order ? ' friends-page__sort-option--active' : ''}`}
                   onClick={() => { setSortOrder(order); setSortMenuOpen(false) }}
                 >
-                  {SORT_LABEL[order]}
+                  {t(SORT_LABEL_KEY[order])}
                 </button>
               ))}
             </div>
           )}
         </div>
+        )}
       </div>
 
       <div className="friends-page__controls" data-tour="friends-search">
         <input
           className="friends-page__search"
           type="text"
-          placeholder="ค้นหาเพื่อน..."
+          placeholder={t('friends.search')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -124,20 +140,34 @@ export default function FriendsPage({ onBack, onViewPlayer }: FriendsPageProps) 
       <div className="friends-page__list">
         {rows.length === 0 ? (
           <div className="friends-page__empty">
-            {following.length === 0 ? 'ยังไม่มีเพื่อน ลองติดตามคนอื่นในหน้าสตอรี่ก่อนนะ' : 'ไม่พบเพื่อนที่ตรงกับคำค้นหา'}
+            {following.length === 0 ? t('friends.empty') : t('friends.noMatch')}
           </div>
         ) : (
-          rows.map(({ player, isMutual }) => (
-            <button key={player.id} type="button" className="friends-page__row" onClick={() => onViewPlayer(player)}>
-              <div className="friends-page__avatar">{player.username.trim().charAt(0).toUpperCase()}</div>
-              <div className="friends-page__row-info">
-                <span className="friends-page__row-name">{player.username}</span>
-                <span className={`friends-page__row-status${isMutual ? ' friends-page__row-status--mutual' : ''}`}>
-                  {isMutual ? 'เพื่อน' : 'กำลังติดตาม'}
-                </span>
-              </div>
-            </button>
-          ))
+          rows.map(({ profile, isMutual }) => {
+            const name = nameOf(profile)
+            const player = profile.player
+            return (
+              <button
+                key={profile.id}
+                type="button"
+                className="friends-page__row"
+                // ดูต้นไม้ได้เฉพาะคนที่มีข้อมูลต้นไม้จริงจาก backend (อยู่ในกระดานจัดอันดับ)
+                disabled={!player}
+                title={player ? undefined : t('friends.noTreeData')}
+                onClick={player ? () => onViewPlayer(player) : undefined}
+              >
+                <div className="friends-page__avatar"><UserAvatar avatarUrl={profile.avatarUrl} fallback={name.trim().charAt(0).toUpperCase() || '?'} /></div>
+                <div className="friends-page__row-info">
+                  <span className="friends-page__row-name">{name}</span>
+                  <span className={`friends-page__row-status${isMutual ? ' friends-page__row-status--mutual' : ''}`}>
+                    {isMutual ? t('friends.mutual') : t('friends.following')}
+                  </span>
+                </div>
+                {/* โหมด live: สถานะรดน้ำจริงจาก GET /friends/:id/water (เฉพาะเพื่อนที่ติดตามกันทั้งคู่) */}
+                {!isMock && isMutual && <WaterStreakChip friendId={profile.id} />}
+              </button>
+            )
+          })
         )}
       </div>
     </div>

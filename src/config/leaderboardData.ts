@@ -16,6 +16,8 @@ export interface LeaderboardPlayer {
   knowledgeStack: number
   healthStack: number
   emotionStack: number
+  /** รูปโปรไฟล์ (URL จาก backend) — null/ไม่มี = ใช้ต้นไม้จิ๋วแทน */
+  avatarUrl?: string | null
   /** [ตัวอย่าง] ทานเกินแคลอรี่ที่กำหนดติดต่อกันกี่วัน — ≥3 วันมีก้อนหินบนพื้นดินตอนเปิดดูต้นไม้
    *  (ข้อมูลจริงของผู้เล่นคนอื่นยังไม่มีจาก backend — ไม่ใส่ = ไม่มีก้อนหิน) */
   overCalorieDays?: number

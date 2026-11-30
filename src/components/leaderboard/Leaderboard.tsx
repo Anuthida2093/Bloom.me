@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MBTI_TREE_THEME, type MbtiType } from '../../types';
 import MiniTree from '../tree/MiniTree';
+import UserAvatar from '../ui/UserAvatar'
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { RANK_CATEGORIES, type LeaderboardPlayer, type RankCategory } from '../../config/leaderboardData';
@@ -8,6 +9,7 @@ import { useLeaderboard } from '../../hooks/useLeaderboard';
 import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets';
 import './leaderboardRow.css';
 import PageTour from '../tour/PageTour'
+import { useLanguage } from '../../context/LanguageContext'
 
 const C_1 = '#FFF9C4'
 const C_2 = '#FFF0A0'
@@ -23,12 +25,15 @@ interface LeaderboardProps {
   onClose?: () => void
   myMbti?: MbtiType
   myName?: string
+  /** รูปโปรไฟล์ของผู้ใช้เอง (userData.avatarUrl) */
+  myAvatarUrl?: string | null
   /** [ข้อกำหนดข้อ 2] คลิกที่แถวผู้เล่นคนไหน ก็จะได้ข้อมูลเต็มของคนนั้นกลับมา —
    *  ผู้เรียกใช้ (เช่น Dashboard.tsx) เอาไปเปิด modal สถิติเชิงลึก/ต้นไม้เต็มตัวต่อได้เลย */
   onPlayerClick?: (player: LeaderboardPlayer) => void
 }
 
-export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myName, onPlayerClick = () => {} }: LeaderboardProps) {
+export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myName, myAvatarUrl, onPlayerClick = () => {} }: LeaderboardProps) {
+  const { t, tv } = useLanguage();
   useLockBodyScroll();
   useEscapeKey(onClose);
   const [cat, setCat] = useState<RankCategory>('level');
@@ -99,7 +104,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                 color: 'var(--on-leaf-soft)',
               }}
             >
-              <img src={BADGE_ICONS.trophy} className="icon-img" alt="" /> กระดานจัดอันดับ
+              <img src={BADGE_ICONS.trophy} className="icon-img" alt="" /> {t('lb.boardTitle')}
             </div>
 
             <div
@@ -109,7 +114,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                 marginTop: 2,
               }}
             >
-              ต้นไม้ที่แข็งแกร่งที่สุดใน ARBOR HORIZON
+              {t('lb.subtitle')}
             </div>
           </div>
 
@@ -171,7 +176,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                 gap: 5,
               }}
             >
-              {RANK_CATEGORY_ICONS[c.id] ? <img src={RANK_CATEGORY_ICONS[c.id]} className="icon-img" alt="" /> : c.icon} {c.label}
+              {RANK_CATEGORY_ICONS[c.id] ? <img src={RANK_CATEGORY_ICONS[c.id]} className="icon-img" alt="" /> : c.icon} {t(`lb.cat.${c.id}`)}
             </button>
           ))}
         </div>
@@ -195,7 +200,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                 key={player.id}
                 className="leaderboard-row"
                 onClick={() => onPlayerClick(player)}
-                title={`ดูรายละเอียดของ ${player.username}`}
+                title={tv('lb.viewDetails', { name: player.username })}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -233,7 +238,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                     : `#${i + 1}`}
                 </div>
 
-                <MiniTree theme={ptheme} size={36} />
+                <UserAvatar avatarUrl={player.avatarUrl} size={36} fallback={<MiniTree theme={ptheme} size={36} />} />
 
                 <div style={{ flex: 1 }}>
                   <div
@@ -278,7 +283,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                       fontWeight: 700,
                     }}
                   >
-                    {cat === 'level' ? 'ระดับ' : 'คะแนน'}
+                    {cat === 'level' ? t('lb.colLevel') : t('lb.colScore')}
                   </div>
                 </div>
               </div>
@@ -310,7 +315,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
               #8
             </div>
 
-            <MiniTree theme={myTheme} size={36} />
+            <UserAvatar avatarUrl={myAvatarUrl} size={36} fallback={<MiniTree theme={myTheme} size={36} />} />
 
             <div style={{ flex: 1 }}>
               <div
@@ -320,7 +325,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                   color: myTheme.accent,
                 }}
               >
-                {myName || 'คุณ'} (ฉัน)
+                {myName || t('lb.you')} ({t('lb.me')})
               </div>
 
               <div

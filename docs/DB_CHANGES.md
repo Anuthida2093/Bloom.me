@@ -342,3 +342,18 @@ enum JourneyStatus {
 - `POST /friends/:friendId/water` → `{ summary, rewardCardItemCode }` · รดซ้ำในวันเดียวกัน = `409 ALREADY_WATERED` · ไม่ใช่เพื่อน = `403`
 
 โหมด mock: เพื่อนเป็นผู้ใช้จำลอง จึงจำลองให้เพื่อน "รดกลับ" ~80% ของวัน (คงที่ต่อเพื่อน+วัน) เพื่อทดสอบสีฟ้า/เทา/ดับและรางวัลได้
+
+## 12) รายชื่อเพื่อน/ผู้ติดตามแบบมีโปรไฟล์ (`src/hooks/useSocialProfiles.ts`) — endpoint ที่ยังขาด
+
+ตอนนี้ `GET /social/following` และ `GET /social/followers` คืนแค่ `string[]` (id) หน้าเพื่อน/สตอรี่โหมด live จึงประกอบชื่อ/รูป
+จากข้อมูลจริงที่มีอยู่แล้วเท่านั้น (`GET /users/leaderboard`, ผู้เขียนโพสต์/คอมเมนต์, คนกดไลก์, ผู้กระทำในกิจกรรม, ผลค้นหา)
+คนที่ไม่ปรากฏในแหล่งเหล่านี้จะแสดงชื่อสำรอง "ผู้ใช้" + ไม่มีรูป + เปิดดูต้นไม้ไม่ได้ (หน้าเว็บไม่แต่งข้อมูลเอง)
+
+**Endpoint ที่ต้องการ (ยังไม่มีใน backend):**
+- `GET /social/following?include=profile` และ `GET /social/followers?include=profile` (หรือ `GET /social/friends`)
+  → `[{ id, username, avatarUrl, followedAt, isMutual }]` — `followedAt` ใช้เรียง "ใหม่สุด/เก่าสุด" ในหน้าเพื่อน (ตอนนี้ซ่อนตัวเลือกเรียงในโหมด live)
+- `GET /users/:id/public` (หรือ `GET /users/public?ids=a,b,c` แบบรวมหลายคน)
+  → `{ id, username, avatarUrl, mbtiType, level, knowledgeStack, healthStack, emotionStack }` — ใช้เปิดดูต้นไม้เพื่อนที่ไม่ได้อยู่ในกระดานจัดอันดับ
+- (แนะนำ) `GET /friends/water?ids=a,b,c` → `Record<friendId, FriendWaterSummary>` — ตอนนี้หน้าเพื่อนเรียก `GET /friends/:friendId/water` ทีละคน
+- แชทเพื่อน (`src/utils/chatStore.ts`) ยังเก็บในเครื่องเท่านั้น — ยังไม่มี endpoint แชทฝั่ง backend
+- ต้องยืนยันว่า `GET /social/followers` มีจริงใน backend — หน้าเว็บจับ error แล้วถือว่า "ยังไม่มีผู้ติดตาม" (ถ้าไม่มี endpoint นี้ จะไม่มีใครเป็น "เพื่อน" เลย)

@@ -29,11 +29,13 @@ export function useProgressFeed(enabled: boolean, myUserId: string | null) {
       if (inFlight || document.visibilityState === 'hidden') return
       inFlight = true
       try {
-        const events = await getRecentProgressEvents(sinceRef.current)
+        // ตัดรายการที่ข้อมูลเสีย (ไม่ใช่ object / ไม่มี id) ทิ้ง — กิจกรรมเดียวต้องไม่ทำให้ทั้งฟีดพัง
+        const raw = await getRecentProgressEvents(sinceRef.current)
+        const events = (Array.isArray(raw) ? raw : []).filter((e) => !!e && typeof e === 'object' && typeof e.id === 'string')
         if (cancelled || events.length === 0) return
-        sinceRef.current = events[0].createdAt // ใหม่สุดอยู่ตัวแรก
+        if (typeof events[0].createdAt === 'string') sinceRef.current = events[0].createdAt // ใหม่สุดอยู่ตัวแรก
         // ITEM_UNLOCKED ของคนอื่น (ไม่ได้มอบให้เรา) ไม่แจ้ง
-        const relevant = events.filter((e) => e.type !== 'ITEM_UNLOCKED' || !e.payload.recipientId || e.payload.recipientId === myUserId)
+        const relevant = events.filter((e) => e.type !== 'ITEM_UNLOCKED' || !e.payload?.recipientId || e.payload.recipientId === myUserId)
         const fresh = relevant.filter((e) => !seenRef.current.has(e.id)).reverse() // แสดงเก่า→ใหม่
         if (fresh.length === 0) return
         fresh.forEach((e) => seenRef.current.add(e.id))

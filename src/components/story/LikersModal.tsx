@@ -2,6 +2,7 @@ import type { PostData } from '../../types'
 import { useSocial } from '../../context/SocialContext'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import PostPreviewMini from './PostPreviewMini'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   LikersModal — [ใหม่ — ข้อ 10] กดตัวเลขไลค์ (ไม่ใช่ไอคอนหัวใจ) แล้วเปิด popup รายชื่อคน
@@ -27,7 +28,7 @@ export default function LikersModal({ post, onClose }: { post: PostData; onClose
                 className="story-comment-popup-row"
                 onClick={() => requestViewProfile(liker.userId, liker.username)}
               >
-                <div className="story-avatar story-avatar--sm">{liker.username.trim().charAt(0).toUpperCase()}</div>
+                <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={liker.avatarUrl} fallback={liker.username.trim().charAt(0).toUpperCase()} /></div>
                 <div className="story-comment-popup-row__name">{liker.username}</div>
               </button>
             ))}

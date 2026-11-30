@@ -113,6 +113,8 @@ export async function getActivityFeed(): Promise<ActivityItem[]> {
 export interface SearchUserResult {
   id: string
   username: string
+  /** รูปโปรไฟล์ (ถ้า backend ส่งมา) — ไม่มี = ใช้ตัวอักษรแรกของชื่อ */
+  avatarUrl?: string | null
 }
 
 export async function searchUsers(query: string): Promise<SearchUserResult[]> {

@@ -3,9 +3,10 @@ import type { PostData } from '../../types'
 import { useSocial } from '../../context/SocialContext'
 import { useUser } from '../../context/UserContext'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
-import { MOCK_LEADERBOARD_PLAYERS } from '../../config/leaderboardData'
+import { useSocialProfiles } from '../../hooks/useSocialProfiles'
 import { sendChatMessage } from '../../utils/chatStore'
 import PostPreviewMini from './PostPreviewMini'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   SharePostModal — ปุ่ม "ส่ง" ในโพสต์ → เลือกเพื่อนแล้วส่งโพสต์เข้าแชทของเพื่อนคนนั้น
@@ -19,7 +20,8 @@ export default function SharePostModal({ post, onClose }: { post: PostData; onCl
   const [sentTo, setSentTo] = useState<string[]>([])
   const [note, setNote] = useState('')
 
-  const friendPlayers = MOCK_LEADERBOARD_PLAYERS.filter((p) => friends.includes(p.id))
+  const { resolveMany, nameOf } = useSocialProfiles()
+  const friendPlayers = resolveMany(friends).map((p) => ({ ...p, username: nameOf(p) }))
 
   const handleSend = (friendId: string, friendName: string) => {
     if (sentTo.includes(friendId)) return
@@ -49,7 +51,7 @@ export default function SharePostModal({ post, onClose }: { post: PostData; onCl
                 const sent = sentTo.includes(friend.id)
                 return (
                   <div key={friend.id} className="story-friend-row">
-                    <div className="story-avatar story-avatar--sm">{friend.username.trim().charAt(0).toUpperCase()}</div>
+                    <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={friend.avatarUrl} fallback={friend.username.trim().charAt(0).toUpperCase() || '?'} /></div>
                     <span className="story-friend-row__name">{friend.username}</span>
                     <button className={`story-follow-btn${sent ? ' story-follow-btn--following' : ''}`} onClick={() => handleSend(friend.id, friend.username)} disabled={sent}>
                       {sent ? 'ส่งแล้ว ✓' : 'ส่ง'}

@@ -3,6 +3,7 @@ import { usePosts } from '../../context/PostContext'
 import { useUser } from '../../context/UserContext'
 import { useSocial } from '../../context/SocialContext'
 import PostCard from './PostCard'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   StoryFeed — [ไฟล์ใหม่ — ฟีเจอร์สตอรี่] คอลัมน์ซ้าย (หน้า 1 ของ wireframe)
@@ -42,7 +43,7 @@ export default function StoryFeed({ onCompose }: { onCompose: () => void }) {
             ตรงนี้ กดทั้งแถวเปิด modal สร้างโพสต์แทน) — ปุ่ม + ลอยมุมขวาล่างยังใช้เป็นทางลัด
             คู่กันได้ตามที่ระบุ */}
         <button className="story-compose-trigger" onClick={onCompose}>
-          <div className="story-avatar story-avatar--sm">{initialOf(userData.username)}</div>
+          <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={userData.avatarUrl} fallback={initialOf(userData.username)} /></div>
           <span className="story-compose-trigger__fake-input">มีอะไรมาเล่าสู่กันฟังไหม?</span>
         </button>
 

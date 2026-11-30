@@ -223,6 +223,8 @@ export const PHYSICAL_DAILY: QuestDef[] = [
     theory: 'Circadian Rhythm แสงเช้ากระตุ้น Serotonin และรีเซ็ตนาฬิกาชีวภาพ',
     category: 'HEALTH', controlType: 'PHOTO', coinReward: 35, expReward: 25, isDaily: true,
     gameKey: 'photosynthesis', energyLevel: 'LOW',
+    // จำนวนรูปที่ส่งเป็นหลักฐาน (payload.photoPaths ตอนโหมด live — ดู quest.api.ts requiredPhotoCount)
+    config: { requiresPhotos: 1 },
   },
   {
     code: 'phys-green-vision', icon: '👀', title: 'Green Vision', titleTh: 'พักสายตา / ถนอมใบไม้',
@@ -244,6 +246,8 @@ export const PHYSICAL_DAILY: QuestDef[] = [
     theory: 'Hydration & Cognitive Performance ขาดน้ำ 1-2% สมาธิและความจำลดลงชัดเจน',
     category: 'HEALTH', controlType: 'PHOTO', coinReward: 25, expReward: 20, isDaily: true,
     gameKey: 'pure-water', energyLevel: 'LOW', maxPerDay: 10, isRepeatable: true,
+    // รูปแก้วเต็ม + รูปแก้วเปล่า (payload.photoPaths ตอนโหมด live — ดู quest.api.ts requiredPhotoCount)
+    config: { requiresPhotos: 2 },
   },
   {
     // [แก้รอบนี้ — Step Journey] ยังไม่มีไอคอนไฟล์รูปเฉพาะในตาราง badges/quests ที่มีอยู่ ใช้

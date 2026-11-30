@@ -36,7 +36,7 @@ function ToastItem({ event, onDismiss, soundEnabled }: { event: ProgressEvent; o
   return (
     <button
       type="button"
-      className={`progress-feed-toast progress-feed-toast--${event.type.toLowerCase()}`}
+      className={`progress-feed-toast progress-feed-toast--${String(event.type ?? 'unknown').toLowerCase()}`}
       style={{ ['--run-ms' as string]: `${runMs}ms` }}
       onClick={() => onDismiss(event.id)}
       onAnimationEnd={(e) => { if (e.animationName === 'progressFeedOut') onDismiss(event.id) }}

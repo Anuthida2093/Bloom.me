@@ -1,7 +1,7 @@
 import { http, isMockMode, mockDelay, ApiError } from '../http'
 import { getDb, updateDb } from '../mock/mockDb'
 import type { PostData, PostCommentData, MoodTypeValue } from '../../types'
-import { notSupportedYet, toCommentData, toPostData } from './adapters'
+import { avatarOf, notSupportedYet, toCommentData, toPostData } from './adapters'
 import { getCachedMe } from './user.api'
 import { appStorage } from '../../utils/testerSession'
 
@@ -22,8 +22,11 @@ async function withCommentsAndLikers(
       ? http.get<Record<string, unknown>[]>(`/posts/${post.id}/comments`).then((rows) => rows.map((c) => toCommentData(c, me)))
       : Promise.resolve([]),
     counts.likeCount > 0
-      ? http.get<{ userId: string; username: string }[]>(`/posts/${post.id}/likes`)
-        .then((rows) => rows.map((l) => ({ userId: l.userId, username: l.username })))
+      ? http.get<{ userId: string; username: string; avatarUrl?: string | null }[]>(`/posts/${post.id}/likes`)
+        .then((rows) => rows.map((l) => {
+          const avatarUrl = avatarOf(l)
+          return { userId: l.userId, username: l.username, ...(avatarUrl ? { avatarUrl } : {}) }
+        }))
       : Promise.resolve([]),
   ])
   return { ...post, comments, likedBy }

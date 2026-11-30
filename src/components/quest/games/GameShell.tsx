@@ -13,6 +13,7 @@ import './GameShell.css'
 import '../../leaderboard/leaderboardRow.css'
 import type { TourId } from '../../../config/tourSteps'
 import PageTour from '../../tour/PageTour'
+import { useLanguage } from '../../../context/LanguageContext'
 
 /*============================================================================*\
   GameShell — "ห้องเล่นเควสเต็มกรอบเขียว"   [แทนที่การ์ดเล็กกลางจอแบบเดิม]
@@ -66,6 +67,7 @@ interface GameShellProps {
 export default function GameShell({ quest, accent, accentBg, onComplete, onClose, forced = false, fullscreenGame = false, children }: GameShellProps) {
   useLockBodyScroll()
   const { settings } = useAppContext()
+  const { t, tv } = useLanguage()
   const sfxOpts = { volume: settings.sfxVolume, enabled: settings.soundEnabled }
 
   const [stage, setStage] = useState<'playing' | 'reward'>('playing')
@@ -151,8 +153,8 @@ export default function GameShell({ quest, accent, accentBg, onComplete, onClose
         className="game-shell__close game-shell__close--floating"
         data-tour="quest-close"
         onClick={requestClose}
-        title="ปิด"
-        aria-label={`ปิดเควส ${quest.titleTh}`}
+        title={t('common.close')}
+        aria-label={tv('gameShell.closeQuest', { quest: quest.titleTh })}
       >
         <img src={BADGE_ICONS.close} className="icon-img" alt="" />
       </button>
@@ -162,7 +164,7 @@ export default function GameShell({ quest, accent, accentBg, onComplete, onClose
           {!fullscreenGame && (
             <div className="game-shell__brief">
               <p className="game-shell__howto">{quest.howTo}</p>
-              {quest.theory && <p className="game-shell__theory">อ้างอิง: {quest.theory}</p>}
+              {quest.theory && <p className="game-shell__theory">{tv('gameShell.reference', { theory: quest.theory })}</p>}
             </div>
           )}
 
@@ -188,20 +190,20 @@ export default function GameShell({ quest, accent, accentBg, onComplete, onClose
             ))}
           </div>
           <div className="quest-done-card game-shell__reward-card">
-          <div className="lb-banner quest-done-card__banner">ภารกิจสำเร็จ</div>
+          <div className="lb-banner quest-done-card__banner">{t('gameShell.banner')}</div>
           <div className="game-shell__reward-icon">🎉</div>
-          <div className="game-shell__reward-title">เควสสำเร็จแล้ว</div>
+          <div className="game-shell__reward-title">{t('gameShell.title')}</div>
           <p className="game-shell__reward-text">
             {awardedSkipped
-              ? 'คุณข้ามตัวจับเวลากลางคัน ได้รับรางวัลครึ่งเดียว'
-              : 'ต้นไม้ของคุณเพิ่งได้รับพลังจากสิ่งที่คุณทำเมื่อครู่'}
+              ? t('gameShell.skippedText')
+              : t('gameShell.rewardText')}
           </p>
           <div className="game-shell__reward-cards">
             {/* [แก้ตามที่ระบุรอบนี้ — ข้อ 7] ตัวเลขไว้หน้ารูป + รูปใหญ่ชัดเจนขึ้น */}
-            <div><strong>+{Math.round(quest.coinReward * rewardMult)}</strong><img src={BADGE_ICONS.coins} className="icon-img--reward" alt="" />เหรียญละอองดาว</div>
+            <div><strong>+{Math.round(quest.coinReward * rewardMult)}</strong><img src={BADGE_ICONS.coins} className="icon-img--reward" alt="" />{t('gameShell.stardustCoins')}</div>
             <div><strong>+{Math.round(quest.expReward * rewardMult)}</strong><img src={BADGE_ICONS.exp} className="icon-img--reward" alt="" />EXP</div>
           </div>
-          <button className="lb-btn lb-btn--wide" onClick={claim}>รับรางวัล</button>
+          <button className="lb-btn lb-btn--wide" onClick={claim}>{t('gameShell.claim')}</button>
           </div>
         </div>
       )}
@@ -210,10 +212,10 @@ export default function GameShell({ quest, accent, accentBg, onComplete, onClose
         <div className="game-shell__confirm">
           <div className="game-shell__confirm-card">
             <div className="game-shell__confirm-icon">🥀</div>
-            <p>เควสนี้เป็นเควสฟื้นฟูที่ระบบเลือกไว้ให้ ถ้าออกตอนนี้จะยังไม่นับว่าสำเร็จนะ</p>
+            <p>{t('gameShell.forcedExitWarn')}</p>
             <div className="game-shell__confirm-actions">
-              <button className="is-primary" onClick={() => setConfirmExit(false)}>ทำต่อ</button>
-              <button onClick={onClose}>ออกก่อน</button>
+              <button className="is-primary" onClick={() => setConfirmExit(false)}>{t('gameShell.keepGoing')}</button>
+              <button onClick={onClose}>{t('gameShell.leave')}</button>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { useSocial } from '../../context/SocialContext'
 import type { SearchUserResult } from '../../services/api/social.api'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   StorySearchDropdown — [แก้ตามที่ระบุ] ผลค้นหา/ประวัติค้นหา แสดงเป็นรายการ "ใต้ช่อง Search"
@@ -52,7 +53,7 @@ export default function StorySearchDropdown({ query, onPicked }: StorySearchDrop
             recentSearches.map((r) => (
               <div key={r.id} className="story-search-row">
                 <button className="story-search-row__main" onClick={() => openProfile(r)}>
-                  <div className="story-avatar story-avatar--sm">{initialOf(r.username)}</div>
+                  <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={r.avatarUrl} fallback={initialOf(r.username)} /></div>
                   <span className="story-search-row__name">{r.username}</span>
                 </button>
                 <button className="story-search-row__remove" onClick={() => removeRecentSearch(r.id)} title="ลบ" aria-label="ลบออกจากประวัติการค้นหา"><img src={BADGE_ICONS.close} className="icon-img" alt="" /></button>
@@ -72,7 +73,7 @@ export default function StorySearchDropdown({ query, onPicked }: StorySearchDrop
           {!isSearching && searchResults.map((r) => (
             <div key={r.id} className="story-search-row">
               <button className="story-search-row__main" onClick={() => openProfile(r)} role="option">
-                <div className="story-avatar story-avatar--sm">{initialOf(r.username)}</div>
+                <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={r.avatarUrl} fallback={initialOf(r.username)} /></div>
                 <span className="story-search-row__name">{r.username}</span>
               </button>
             </div>

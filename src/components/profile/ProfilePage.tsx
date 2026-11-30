@@ -35,6 +35,8 @@ import CategoryFilter from '../shop/CategoryFilter'
 import './ProfileTokens.css'
 import HealthSummary from './HealthSummary'
 import PageTour from '../tour/PageTour'
+import UserAvatar from '../ui/UserAvatar'
+import type { TranslationKey } from '../../i18n/th'
 
 /*============================================================================*\
   ProfilePage — [ไฟล์ใหม่] หน้าโปรไฟล์เต็มจอ เปิดจากปุ่ม "โปรไฟล์" ใน ActionMenuBar
@@ -50,28 +52,28 @@ import PageTour from '../tour/PageTour'
 \*============================================================================*/
 
 // [แก้ตามที่ระบุ] ไม่ใช้อีโมจิในชื่อหมวด
-const CATEGORY_LABELS: Record<DecorationCategory, string> = {
-  statues: 'รูปปั้นกระถาง',
-  hangings: 'ของแขวนกิ่งไม้',
-  postits: 'ลายโพสอิทสะสม',
-  special: 'การ์ดแลกซื้อไอเทม',
-}
+const CATEGORY_LABELS = {
+  statues: 'profile.cat.statues',
+  hangings: 'profile.cat.hangings',
+  postits: 'profile.cat.postits',
+  special: 'profile.cat.special',
+} as const satisfies Record<DecorationCategory, TranslationKey>
 const CATEGORY_ORDER: DecorationCategory[] = ['statues', 'hangings', 'postits', 'special']
 
-const ZONE_LABELS: Record<PlacedItem['zone'], string> = {
-  pot: '🪴 กระถาง',
-  'branch-left': '🌿 กิ่งซ้าย',
-  'branch-right': '🌿 กิ่งขวา',
-  crown: '🌳 ยอดไม้',
-}
+const ZONE_LABELS = {
+  pot: 'profile.zone.pot',
+  'branch-left': 'profile.zone.branchLeft',
+  'branch-right': 'profile.zone.branchRight',
+  crown: 'profile.zone.crown',
+} as const satisfies Record<PlacedItem['zone'], TranslationKey>
 
 const MOOD_EMOJI: Record<MoodEntryData['mood'], string> = {
   HAPPY: '😊', ENERGETIC: '⚡', FOCUSED: '🎯', CALM: '😐',
   SAD: '😔', ANXIOUS: '😰', TIRED: '😴', ANGRY: '😠',
 }
 
-const DAYS_TH = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
-const MONTH_NAMES_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
+const DAY_KEYS = ['cal.day0', 'cal.day1', 'cal.day2', 'cal.day3', 'cal.day4', 'cal.day5', 'cal.day6'] as const
+const MONTH_KEYS = ['cal.month0', 'cal.month1', 'cal.month2', 'cal.month3', 'cal.month4', 'cal.month5', 'cal.month6', 'cal.month7', 'cal.month8', 'cal.month9', 'cal.month10', 'cal.month11'] as const
 
 /** [แก้ตามที่ระบุ — เอาตาม backend] เดิมมี 4 ระดับ (ผอม/ปกติ/เกิน/อ้วน) คำนวณจาก bmi ตรงๆ
  *  แยกจาก userData.bodyType อย่างสิ้นเชิง (ฟิลด์นั้นไม่เคยถูกอ่าน/เขียนที่ไหนเลย) — ตอนนี้ยุบ
@@ -79,10 +81,10 @@ const MONTH_NAMES_TH = ['มกราคม', 'กุมภาพันธ์', 
  *  BodyType ตรงๆ ใช้พารามิเตอร์ทรงของระดับ "อ้วน" เดิมสำหรับ OVERWEIGHT (เห็นความต่างจาก
  *  AVERAGE ชัดกว่าใช้ทรง "น้ำหนักเกิน" เดิมที่ใกล้เคียง AVERAGE เกินไป) ดูเกณฑ์ตัวเลขที่
  *  src/utils/bmi.ts (computeBodyType) */
-const BMI_AVATAR_LEVELS: Record<BodyType, { label: string; color: string; headR: number; bodyRx: number; bodyRy: number; armW: number; legW: number }> = {
-  THIN: { label: 'น้ำหนักน้อย', color: 'var(--blue)', headR: 10, bodyRx: 11, bodyRy: 24, armW: 8, legW: 9 },
-  AVERAGE: { label: 'ปกติ', color: 'var(--g600)', headR: 11, bodyRx: 14, bodyRy: 25, armW: 9, legW: 10.5 },
-  OVERWEIGHT: { label: 'น้ำหนักเกิน', color: 'var(--red)', headR: 13, bodyRx: 22, bodyRy: 26, armW: 13, legW: 14.5 },
+const BMI_AVATAR_LEVELS: Record<BodyType, { label: TranslationKey; color: string; headR: number; bodyRx: number; bodyRy: number; armW: number; legW: number }> = {
+  THIN: { label: 'profile.bmi.thin', color: 'var(--blue)', headR: 10, bodyRx: 11, bodyRy: 24, armW: 8, legW: 9 },
+  AVERAGE: { label: 'profile.bmi.average', color: 'var(--g600)', headR: 11, bodyRx: 14, bodyRy: 25, armW: 9, legW: 10.5 },
+  OVERWEIGHT: { label: 'profile.bmi.overweight', color: 'var(--red)', headR: 13, bodyRx: 22, bodyRy: 26, armW: 13, legW: 14.5 },
 }
 
 function toDateStr(d: Date): string {
@@ -224,7 +226,7 @@ export default function ProfilePage({
       <PageTour tourId="profile" />
       <button
         onClick={onClose}
-        title="ปิด"
+        title={t('common.close')}
         data-tour="quest-close"
         style={{
           position: 'fixed', top: 14, right: 14, zIndex: 20, width: 44, height: 44, borderRadius: 99,
@@ -238,7 +240,9 @@ export default function ProfilePage({
       {viewStepDay && <CompletedJourneyMap day={viewStepDay} onClose={() => setViewStepDay(null)} />}
       <div style={{ maxWidth: 1180, margin: '0 auto', padding: '72px 20px 48px' }}>
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-3xl)', color: 'var(--heading-accent)' }}>{userData.username || 'ผู้ใช้'}</div>
+          {/* รูปโปรไฟล์ (มีเมื่ออัปโหลดไว้ — ไม่มี = ไม่แสดงเหมือนเดิม) */}
+          <UserAvatar avatarUrl={userData.avatarUrl} size={88} alt="" style={{ margin: '0 auto 10px', border: '3px solid var(--lb-gold-edge, var(--g600))', boxShadow: 'var(--sh-card)' }} fallback={null} />
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-3xl)', color: 'var(--heading-accent)' }}>{userData.username || t('friends.unknownUser')}</div>
           {/* [แก้ตามที่ระบุ — ข้อ 7] ขยาย MBTI/Lv./เหรียญ ให้เด่นชัดขึ้น (เดิม fs-sm เท่าตัวหนังสือรองทั่วไป) ใช้ --fs-md + ตัวหนา แทนตัวเลขแบนราบเดิม */}
           <p style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: 'var(--text-sub)', marginTop: 4 }}>
             {userData.mbtiType ?? '-'} · {t('profile.level')} {userData.level} · <img src={BADGE_ICONS.coins} className="icon-img" style={{ width: 30, height: 30, margin: '-6px 2px -6px 0', verticalAlign: 'middle' }} alt="" /> {userData.coins.toLocaleString()}
@@ -250,23 +254,23 @@ export default function ProfilePage({
           {/* ═══ โซนซ้าย: คลังไอเทม ═══ */}
           <div className="card profile-card--inventory" data-tour="profile-inventory" style={{ padding: 22, maxHeight: 640, overflowY: 'auto' }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)', color: 'var(--heading-accent)', marginBottom: 4 }}>{t('profile.inventory')}</div>
-            <p className="profile-section-hint">กดไอเทมเพื่อวางบนต้นไม้ กดซ้ำเพื่อถอด</p>
+            <p className="profile-section-hint">{t('profile.inventoryHint')}</p>
 
             {/* [แก้ตามที่ระบุ] ตัวกรองแบบเดียวกับร้านค้า (จำนวนชิ้น + ปุ่มเลือกหมวด) และอยู่ตลอด แม้ยังไม่มีไอเทม */}
             <CategoryFilter
               count={inventoryFilter === 'all' ? totalInventoryCount : (categoryCounts[inventoryFilter] ?? 0)}
               options={[
-                { id: 'all' as const, label: 'ทั้งหมด', count: totalInventoryCount },
-                ...CATEGORY_ORDER.map((category) => ({ id: category, label: CATEGORY_LABELS[category], count: categoryCounts[category] ?? 0 })),
+                { id: 'all' as const, label: t('profile.cat.all'), count: totalInventoryCount },
+                ...CATEGORY_ORDER.map((category) => ({ id: category, label: t(CATEGORY_LABELS[category]), count: categoryCounts[category] ?? 0 })),
               ]}
               value={inventoryFilter}
               onChange={setInventoryFilter}
-              ariaLabel="เลือกหมวดไอเทม"
+              ariaLabel={t('profile.cat.pick')}
             />
             {totalInventoryCount === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
                 <img src={BADGE_ICONS.item} alt="" style={{ width: 72, height: 72, objectFit: 'contain', display: 'block', margin: '0 auto 8px', opacity: 0.85 }} />
-                ยังไม่มีไอเทมในคลัง ไปซื้อจากร้านค้าได้เลย!
+                {t('profile.inventoryEmpty')}
               </div>
             ) : (
               <>
@@ -281,13 +285,13 @@ export default function ProfilePage({
                 )}
                 {inventoryFilter !== 'all' && (categoryCounts[inventoryFilter] ?? 0) === 0 && !(inventoryFilter === 'special' && doubleRewardUntil) && (
                   <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
-                    ยังไม่มีไอเทมในหมวดนี้
+                    {t('profile.categoryEmpty')}
                   </div>
                 )}
                 {visibleInventoryGroups.map((group) => (
                 <div key={group.category} style={{ marginBottom: 20 }}>
                   <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text-sub)', marginBottom: 8 }}>
-                    {CATEGORY_LABELS[group.category]}
+                    {t(CATEGORY_LABELS[group.category])}
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 10 }}>
                     {group.items.map((item) => {
@@ -327,7 +331,7 @@ export default function ProfilePage({
                               fontSize: 'var(--fs-xs)',
                             }}
                           >
-                            {item.isEquipped ? '✓ ' : ''}{ZONE_LABELS[meta?.zone ?? 'pot']}
+                            {item.isEquipped ? '✓ ' : ''}{t(ZONE_LABELS[meta?.zone ?? 'pot'])}
                           </span>
                         </button>
                       )
@@ -350,13 +354,13 @@ export default function ProfilePage({
             <img
               key={bodyTypeImageUrl}
               src={bodyTypeImageUrl}
-              alt={`รูปร่างตาม BMI ${bmi.toFixed(1)}`}
+              alt={tv('profile.bodyAlt', { bmi: bmi.toFixed(1) })}
               style={{ width: '100%', maxWidth: 200, aspectRatio: '1 / 1', objectFit: 'contain', margin: '0 auto', display: 'block' }}
             />
 
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-3xl)', color: avatar.color, marginTop: 8 }}>{bmi.toFixed(1)}</div>
             <span className="tag" style={{ background: `color-mix(in srgb, ${avatar.color} 18%, transparent)`, color: avatar.color, fontSize: 'var(--fs-sm)' }}>
-              BMI · {avatar.label}
+              BMI · {t(avatar.label)}
             </span>
 
             <div style={{ height: 10, background: 'linear-gradient(90deg, var(--blue) 0%, var(--g600) 30%, #E8A020 60%, var(--red) 100%)', borderRadius: 99, position: 'relative', margin: '16px 0 6px' }}>
@@ -379,7 +383,7 @@ export default function ProfilePage({
 
             {!hasAnyActivity ? (
               <div style={{ textAlign: 'center', padding: '20px 0', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
-                ยังไม่มีบันทึกกิจกรรมของวันนี้ ลองไปทำเควสหรือเช็คอินอารมณ์ดูสิ
+                {t('profile.activityEmpty')}
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
@@ -387,7 +391,7 @@ export default function ProfilePage({
                   <button
                     type="button"
                     onClick={() => setViewStepDay(stepDayOfDay)}
-                    title="ดูแผนที่ทริปที่เดินสำเร็จวันนั้น"
+                    title={t('profile.viewTripOfDay')}
                     style={{
                       display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', cursor: 'pointer',
                       background: '#d8f3dc', color: '#1b4332', border: 'none', borderRadius: 12, padding: '10px 12px',
@@ -395,48 +399,48 @@ export default function ProfilePage({
                     }}
                   >
                     <span aria-hidden="true">✅</span>
-                    <span style={{ flex: 1 }}><b>{stepDayOfDay.steps.toLocaleString()} ก้าว</b> · เดินถึงเป้าสำเร็จ</span>
+                    <span style={{ flex: 1 }}><b>{tv('profile.steps', { n: stepDayOfDay.steps.toLocaleString() })}</b> · {t('profile.stepGoalMet')}</span>
                     <span aria-hidden="true">🗺️</span>
                   </button>
                 )}
                 {moodOfDay && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>{MOOD_EMOJI[moodOfDay.mood]} อารมณ์วันนั้น</b>
+                    <b>{MOOD_EMOJI[moodOfDay.mood]} {t('profile.moodOfDay')}</b>
                     {moodOfDay.note && <div style={{ marginTop: 2, color: 'var(--text-sub)' }}>{moodOfDay.note}</div>}
                   </div>
                 )}
                 {activeFocusLog && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>🎯 เป้าหมายการเรียนรู้</b>
+                    <b>{t('profile.learningGoal')}</b>
                     <div style={{ marginTop: 2, color: 'var(--text-sub)' }}>{String(activeFocusLog.payload?.skill ?? '-')}</div>
                   </div>
                 )}
                 {contentReviewLog && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>📅 แคปซูลเวลา นัดทบทวนวันที่</b>
+                    <b>{t('profile.timeCapsule')}</b>
                     <div style={{ marginTop: 2, color: 'var(--text-sub)' }}>{String(contentReviewLog.payload?.scheduledReviewDate ?? '-')}</div>
                   </div>
                 )}
                 {waterCount > 0 && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b><img src={BADGE_ICONS.water} className="icon-img" alt="" /> ดื่มน้ำ</b> - {waterCount} แก้ว
+                    <b><img src={BADGE_ICONS.water} className="icon-img" alt="" /> {t('profile.water')}</b> - {tv('profile.glasses', { n: waterCount })}
                   </div>
                 )}
                 {journalOfDay && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>ไดอะรี่ของฉัน</b>
+                    <b>{t('profile.diary')}</b>
                     <div style={{ marginTop: 2, color: 'var(--text-sub)' }}>{journalOfDay.title}</div>
                   </div>
                 )}
                 {gratitudeOfDay && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>คำขอบคุณ</b>
+                    <b>{t('profile.gratitude')}</b>
                     <div style={{ marginTop: 2, color: 'var(--text-sub)' }}>{gratitudeOfDay.originalText}</div>
                   </div>
                 )}
                 {activityList.length > 0 && (
                   <div style={{ background: 'var(--n50)', borderRadius: 12, padding: '10px 12px', fontSize: 'var(--fs-sm)' }}>
-                    <b>✅ เควสที่ทำสำเร็จ ({activityList.length})</b>
+                    <b>{tv('profile.questsDone', { n: activityList.length })}</b>
                     <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {activityList.map(({ log, def }) => (
                         <span key={log.id} className="tag" style={{ background: 'var(--g100)', color: 'var(--g700)' }}>
@@ -453,12 +457,12 @@ export default function ProfilePage({
                 (เดิม gap 2-3px แน่นจนอ่านยาก, ตัวอักษร 10px เล็กเกินไปเทียบกับพื้นที่การ์ด) */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <button onClick={() => changeMonth(-1)} style={{ background: 'none', border: 'none', fontSize: 'var(--fs-lg)', cursor: 'pointer', color: 'var(--text-sub)' }}>←</button>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-md)', color: 'var(--heading-accent)' }}>{MONTH_NAMES_TH[calMonth]} {calYear}</div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-md)', color: 'var(--heading-accent)' }}>{t(MONTH_KEYS[calMonth])} {calYear}</div>
               <button onClick={() => changeMonth(1)} style={{ background: 'none', border: 'none', fontSize: 'var(--fs-lg)', cursor: 'pointer', color: 'var(--text-sub)' }}>→</button>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, marginBottom: 6 }}>
-              {DAYS_TH.map((d) => (
+              {DAY_KEYS.map((k) => t(k)).map((d) => (
                 <div key={d} style={{ textAlign: 'center', fontSize: 'var(--fs-xs)', fontWeight: 700, color: 'var(--text-muted)' }}>{d}</div>
               ))}
             </div>
@@ -502,7 +506,7 @@ export default function ProfilePage({
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)', color: 'var(--heading-accent)', marginBottom: 4 }}>
               {t('profile.journal')}
             </div>
-            <p className="profile-section-hint">ย้อนดูสิ่งที่เคยเขียนไว้ทั้งหมด</p>
+            <p className="profile-section-hint">{t('profile.journalHint')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 onClick={() => setOpenHistoryFor('ment-reframer-journal')}
@@ -511,7 +515,7 @@ export default function ProfilePage({
                 {QUEST_ICONS['ment-reframer-journal']
                   ? <img src={QUEST_ICONS['ment-reframer-journal']} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} />
                   : <span style={{ fontSize: 28, lineHeight: 1 }}>📖</span>}
-                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>ประวัติไดอะรี่ของฉัน</span>
+                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>{t('profile.history.diary')}</span>
               </button>
               <button
                 onClick={() => setOpenHistoryFor('ment-gratitude-shield')}
@@ -520,7 +524,7 @@ export default function ProfilePage({
                 {QUEST_ICONS['ment-gratitude-shield']
                   ? <img src={QUEST_ICONS['ment-gratitude-shield']} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} />
                   : <span style={{ fontSize: 28, lineHeight: 1 }}>🛡️</span>}
-                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>ประวัติคำขอบคุณ</span>
+                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>{t('profile.history.gratitude')}</span>
               </button>
               {/* [เพิ่มตามที่ระบุ] ประวัติเควสเทกระเป๋าความจำผ่านเสียง — ใต้ประวัติคำขอบคุณ */}
               <button
@@ -530,7 +534,7 @@ export default function ProfilePage({
                 {QUEST_ICONS['know-brain-dump']
                   ? <img src={QUEST_ICONS['know-brain-dump']} alt="" style={{ width: 28, height: 28, objectFit: 'contain' }} />
                   : <span style={{ fontSize: 28, lineHeight: 1 }}>🧠</span>}
-                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>ประวัติเทกระเป๋าความจำผ่านเสียง</span>
+                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>{t('profile.history.voice')}</span>
               </button>
               {/* [เพิ่มตามที่ระบุ] ประวัติโพสอิท — ทั้งที่เก็บแล้วและที่ยังติดอยู่บนต้นไม้ พร้อมวันที่ */}
               <button
@@ -538,7 +542,7 @@ export default function ProfilePage({
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, border: '1.5px solid var(--border)', background: 'var(--n50)', cursor: 'pointer', textAlign: 'left' }}
               >
                 <span style={{ fontSize: 26, lineHeight: 1 }}>📌</span>
-                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>ประวัติโพสอิท</span>
+                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: 'var(--text)' }}>{t('profile.history.postit')}</span>
               </button>
             </div>
           </div>
@@ -550,7 +554,7 @@ export default function ProfilePage({
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)', color: 'var(--heading-accent)', marginBottom: 4 }}>
               {t('profile.achievements')}
             </div>
-            <p className="profile-section-hint">ปลดล็อกอัตโนมัติเมื่อทำเงื่อนไขสำเร็จ</p>
+            <p className="profile-section-hint">{t('profile.badgesHint')}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {BADGE_CATALOG.map((badge) => {
                 const earned = earnedBadges.includes(badge.code)
@@ -578,7 +582,7 @@ export default function ProfilePage({
                         flexShrink: 0,
                       }}
                     >
-                      {earned ? '✓ ปลดล็อกแล้ว' : 'ยังไม่ปลดล็อก'}
+                      {earned ? t('profile.badgeUnlocked') : t('profile.badgeLocked')}
                     </span>
                   </div>
                 )
@@ -596,7 +600,7 @@ export default function ProfilePage({
         <JournalHistoryModal
           theme="mystic"
           accent="#9B59D0"
-          title="ประวัติไดอะรี่ของฉัน"
+          title={t('profile.history.diary')}
           entries={journalEntries.filter((e) => e.questCode === 'ment-reframer-journal')}
           onClose={() => setOpenHistoryFor(null)}
         />
@@ -605,7 +609,7 @@ export default function ProfilePage({
         <JournalHistoryModal
           theme="golden"
           accent="#FFB020"
-          title="ประวัติคำขอบคุณ"
+          title={t('profile.history.gratitude')}
           entries={journalEntries.filter((e) => e.questCode === 'ment-gratitude-shield')}
           onClose={() => setOpenHistoryFor(null)}
         />

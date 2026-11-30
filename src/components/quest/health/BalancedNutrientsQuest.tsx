@@ -234,7 +234,8 @@ export default function BalancedNutrientsQuest({ onComplete, onClose }: Balanced
     logActivity({ activityType: 'NUTRITION', durationSeconds: 0, meta: { meals: mealsLoggedCount, calorieTarget } })
     // [ตามที่ระบุ] แอนิเมชันบัวรดน้ำเล่นตอนกลับมา Dashboard หลังปิดเควส ไม่ใช่ในหน้านี้ — ผูกกับ
     // treeGrowthPulse.questCode === QUEST_CODE (ดู WateringCanFx.tsx + ProgressContext.tsx)
-    onComplete({ meals: mealsLoggedCount, calorieTarget })
+    // photos = รูปมื้ออาหารวันนี้ → quest.api อัปโหลดเป็น payload.photoPaths ตอนโหมด live (mock ตัดทิ้ง)
+    onComplete({ meals: mealsLoggedCount, calorieTarget, photos: meals.map((m) => m.photo).filter(Boolean) })
     onClose()
   }
 

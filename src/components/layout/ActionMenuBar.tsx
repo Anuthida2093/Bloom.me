@@ -4,6 +4,7 @@ import { QUEST_TABS, type QuestTabId } from '../../config/questCatalog'
 import { BADGE_ICONS, QUEST_TAB_ICONS } from '../../config/iconAssets'
 import { prefetchAsset, LEARNING_MAP_VIDEO } from '../../utils/prefetchAsset'
 import './ActionMenuBar.css'
+import UserAvatar from '../ui/UserAvatar'
 
 /** [แก้ตามที่ระบุ] เอา 'inventory' (ย้ายไปอยู่ในหน้าโปรไฟล์) และ 'settings' (ย้ายไปเป็นปุ่ม
  * ในคลัสเตอร์ปุ่มลอยขวาของหน้า Home แทน) ออกจากแถบนี้ เหลือ 4 ปุ่ม: home / quests / shop / profile */
@@ -17,6 +18,8 @@ interface ActionMenuBarProps {
   onOpenQuestCategory: (tab: QuestTabId) => void
   onOpenShop: () => void
   onOpenProfile: () => void
+  /** รูปโปรไฟล์ของผู้ใช้ — มี = ใช้แทนไอคอนปุ่มโปรไฟล์ · ไม่มี = ไอคอนเดิม */
+  profileAvatarUrl?: string | null
   /** [แก้ตามที่ระบุ] ปุ่มสตอรี่ย้ายจากมุมซ้ายล่างของหน้า Home มาอยู่ในแถบนี้ ข้างโปรไฟล์ */
   onOpenStory: () => void
   onGoHome: () => void
@@ -48,7 +51,7 @@ const NAV_ICON_IMAGES: Partial<Record<NavKey, string>> = {
  *  [แก้ตามที่ระบุ] เอา active ออกจาก local state — รับมาจาก Dashboard โดยตรงแทน
  *  เพื่อให้ไอคอนที่ไฮไลต์ตรงกับหน้าจอที่แสดงจริงเสมอ ไม่ว่าจะเปิด/ปิดโมดัลจากทางไหน */
 export default function ActionMenuBar({
-  active, onOpenQuestCategory, onOpenShop, onOpenProfile, onOpenStory, onGoHome,
+  active, onOpenQuestCategory, onOpenShop, onOpenProfile, profileAvatarUrl, onOpenStory, onGoHome,
   onQuestsMenuOpen, activeQuestCount = 0,
 }: ActionMenuBarProps) {
   const [showQuestMenu, setShowQuestMenu] = useState(false)
@@ -123,9 +126,14 @@ export default function ActionMenuBar({
               {/* role="button" → ได้ยินเสียงคลิกกลางของระบบ (AudioContext) เหมือนปุ่มอื่น */}
               <a role="button" tabIndex={0} onClick={() => handleClick(item.key)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(item.key) } }}>
                 <span className={`nav-icon nav-icon--${item.key}`}>
-                  {NAV_ICON_IMAGES[item.key]
-                    ? <img src={NAV_ICON_IMAGES[item.key]} className="icon-img" alt={t(`nav.${item.key}`)} />
-                    : <span className="nav-icon-emoji" aria-hidden="true">{item.icon}</span>}
+                  {(() => {
+                    const fallback = NAV_ICON_IMAGES[item.key]
+                      ? <img src={NAV_ICON_IMAGES[item.key]} className="icon-img" alt={t(`nav.${item.key}`)} />
+                      : <span className="nav-icon-emoji" aria-hidden="true">{item.icon}</span>
+                    return item.key === 'profile'
+                      ? <UserAvatar avatarUrl={profileAvatarUrl} className="icon-img" alt={t(`nav.${item.key}`)} fallback={fallback} />
+                      : fallback
+                  })()}
                 </span>
                 {item.key === 'quests' && activeQuestCount > 0 && (
                   <span className="nav-badge">{activeQuestCount}</span>

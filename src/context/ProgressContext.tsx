@@ -14,7 +14,7 @@ import { queryKeys } from '../services/queryKeys'
 import * as questApi from '../services/api/quest.api'
 import * as moodApi from '../services/api/mood.api'
 import { legacyMoodToColor } from '../config/moodPotion'
-import { isMockMode } from '../services/http'
+import { ApiError, isMockMode } from '../services/http'
 import { MOOD_CHECKIN_QUEST_CODE, getMoodCheckinStatus, type MoodCheckinStatus } from '../config/moodCheckinSlots'
 import { useUser } from './UserContext'
 import type { LearningGift } from '../config/learningGift'
@@ -55,7 +55,11 @@ interface ProgressContextValue {
   hasSoot: boolean
   isLoadingProgress: boolean
 
-  handleToggleQuest: (questCode: string, payload?: Record<string, unknown>) => void
+  /** ทำเควสสำเร็จ — resolve true เมื่อเซิร์ฟเวอร์ยืนยันแล้ว, false เมื่อล้มเหลว (ผู้เรียกส่วนใหญ่ไม่ต้อง await) */
+  handleToggleQuest: (questCode: string, payload?: Record<string, unknown>) => Promise<boolean>
+  /** [โหมด live] เควสถ่ายรูปอัปโหลดรูป/ส่งไม่สำเร็จ — เควสไม่ถูกนับ แสดงข้อความนี้ให้ผู้ใช้ (null = ไม่มี) */
+  questPhotoError: 'missing' | 'uploadFailed' | null
+  dismissQuestPhotoError: () => void
   markIncineratorFailed: () => void
   /** [แก้ตามที่ระบุ — ขยาย MoodType ให้ครบ 8 อารมณ์] เดิมรับแค่ mood (bucket 3 ค่า) แล้ว
    *  คำนวณ MoodEntryData.mood เองผ่าน MOOD_TYPE map ที่ปัดเหลือแค่ HAPPY/CALM/SAD เสมอ —
@@ -102,6 +106,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [cardDrop, setCardDrop] = useState<{ itemCode: string; key: number } | null>(null)
   /** [ใหม่] ของขวัญสุ่มจากการจบรอบเส้นทางการเรียนรู้ (ครบ 5 ด่าน) — แสดงด้วย LearningGiftPopup */
   const [learningGift, setLearningGift] = useState<(LearningGift & { key: number }) | null>(null)
+  const [questPhotoError, setQuestPhotoError] = useState<'missing' | 'uploadFailed' | null>(null)
   // [ใหม่ — ตามที่ระบุรอบนี้ ข้อ 6] ดู triggerWateringEffect ใน context value ด้านล่าง
 
   const { data: questLogsData, isLoading: loadingQuests } = useQuery({
@@ -171,9 +176,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       })
       return { previousLogs, optimisticId }
     },
-    onError: (_err, _vars, context) => {
+    onError: (err, _vars, context) => {
       // คำขอล้มเหลว — ย้อน questLogs กลับไปก่อนหน้า optimistic update (เหมือน mbtiMutation)
       if (context?.previousLogs) queryClient.setQueryData(queryKeys.questLogs(), context.previousLogs)
+      // เควสถ่ายรูป (โหมด live เท่านั้น — mock ไม่เคย throw รหัสนี้) → แจ้งผู้ใช้ว่าเควสยังไม่ถูกนับ
+      if (err instanceof ApiError) {
+        if (err.code === questApi.QUEST_PHOTO_ERROR_CODES.missing) setQuestPhotoError('missing')
+        else if (err.code === questApi.QUEST_PHOTO_ERROR_CODES.uploadFailed) setQuestPhotoError('uploadFailed')
+      }
     },
     onSuccess: ({ user, log, exchangeCard, learningGift: gift }, _vars, context) => {
       applyUserPatch(user)
@@ -218,7 +228,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const category: QuestCategory = def?.category ?? 'KNOWLEDGE'
     const alreadyDone = questLogs.some((l) => l.quest?.code === questCode && l.status === 'COMPLETED')
 
-    completeQuestMutation.mutate({ questCode, payload })
+    // mutateAsync + catch = พฤติกรรมเดียวกับ mutate() (onError ยังทำงาน) แต่ผู้เรียกรู้ผลได้ถ้าต้องการ
+    const result = completeQuestMutation.mutateAsync({ questCode, payload }).then(() => true, () => false)
 
     // "แรงสั่นสะเทือนแห่งการเติบโต" ยิงทันทีโดยไม่รอเซิร์ฟเวอร์ — ผู้ใช้ต้องเห็นต้นไม้
     // ตอบสนองในเสี้ยววินาทีที่กด ไม่ใช่หลังเน็ตตอบกลับ (ถ้าคำขอล้มเหลว ตัวเลขจะถูก
@@ -231,7 +242,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     void alreadyDone
     setTreeGrowthPulse({ category, key: Date.now(), questCode })
     if (questCode === 'ment-cognitive-incinerator') setHasSoot(false)
+    return result
   }, [completeQuestMutation, questLogs])
+  const dismissQuestPhotoError = useCallback(() => setQuestPhotoError(null), [])
 
   const markIncineratorFailed = useCallback(() => setHasSoot(true), [])
   const dismissCardDrop = useCallback(() => setCardDrop(null), [])
@@ -293,11 +306,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     questLogs, moodEntries, journalEntries, postIts,
     completedQuestCount, moodCheckinStatus, cardDrop, dismissCardDrop, learningGift, dismissLearningGift, treeGrowthPulse, hasSoot,
     isLoadingProgress: loadingQuests || loadingMood,
-    handleToggleQuest, markIncineratorFailed, handleMoodSubmit, handleAddJournalEntry,
+    handleToggleQuest, questPhotoError, dismissQuestPhotoError, markIncineratorFailed, handleMoodSubmit, handleAddJournalEntry,
   }), [
     questLogs, moodEntries, journalEntries, postIts,
     completedQuestCount, moodCheckinStatus, cardDrop, dismissCardDrop, learningGift, dismissLearningGift, treeGrowthPulse, hasSoot, loadingQuests, loadingMood,
-    handleToggleQuest, markIncineratorFailed, handleMoodSubmit, handleAddJournalEntry,
+    handleToggleQuest, questPhotoError, dismissQuestPhotoError, markIncineratorFailed, handleMoodSubmit, handleAddJournalEntry,
   ])
 
   return <ProgressCtx.Provider value={value}>{children}</ProgressCtx.Provider>

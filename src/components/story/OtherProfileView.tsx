@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 import { usePosts } from '../../context/PostContext'
 import { useSocial } from '../../context/SocialContext'
 import PostCard from './PostCard'
-import { MOCK_LEADERBOARD_PLAYERS, type LeaderboardPlayer } from '../../config/leaderboardData'
+import type { LeaderboardPlayer } from '../../config/leaderboardData'
+import { useSocialProfiles } from '../../hooks/useSocialProfiles'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   OtherProfileView — [ใหม่ — ข้อ 9/10/11/15] หน้าโปรไฟล์ "คนอื่น" เปิดจาก list เพื่อน/
@@ -11,8 +13,8 @@ import { BADGE_ICONS } from '../../config/iconAssets'
   ก่อนจะมาถึงหน้านี้ได้ — ถ้าปิดโปรไฟล์ไว้จะไม่มีทางมาถึงหน้านี้เลย เจอแต่ toast แทน)
 
   [ข้อจำกัดของ mock] ระบบนี้มีแค่บัญชีเดียวจริง (เรา) — "คนอื่น" ทั้งหมดคือ mock player
-  ชุดเดียวกับ MOCK_LEADERBOARD_PLAYERS (p1-p7) จึงดึงข้อมูลต้นไม้/ระดับได้แค่ชุดนี้เท่านั้น
-  ถ้า backend มีบัญชีจริงหลายคน ให้ fetch โปรไฟล์คนนั้นจาก endpoint จริงแทนการ find ในนี้
+  ชุดเดียวกับ MOCK_LEADERBOARD_PLAYERS (p1-p7) · โหมด live ใช้ข้อมูลจริงผ่าน useSocialProfiles
+  (ข้อมูลต้นไม้มีเฉพาะคนที่อยู่ในกระดานจัดอันดับ — backend ยังไม่มี endpoint โปรไฟล์ตาม id)
 \*============================================================================*/
 interface OtherProfileViewProps {
   userId: string
@@ -28,11 +30,15 @@ export default function OtherProfileView({ userId, username, onBack, onViewTree,
   const { followStatus, toggleFollow } = useSocial()
   const status = followStatus(userId)
   const FOLLOW_LABEL = { none: 'ติดตาม', followsYou: 'ติดตามกลับ', following: 'กำลังติดตาม', friend: 'เพื่อน ✓' } as const
-  const player = useMemo(() => MOCK_LEADERBOARD_PLAYERS.find((p) => p.id === userId), [userId])
+  const { resolve } = useSocialProfiles()
+  const profile = resolve(userId)
+  const player = profile.player
   const publicPosts = useMemo(
     () => posts.filter((p) => p.userId === userId && !p.isAnonymous),
     [posts, userId],
   )
+  // รูปโปรไฟล์: จากข้อมูลผู้เล่น หรือจากโพสต์สาธารณะของคนนี้ (backend แนบ author.avatarUrl มา)
+  const avatarUrl = profile.avatarUrl ?? publicPosts.find((p) => p.authorAvatarUrl)?.authorAvatarUrl ?? null
 
   return (
     <div className="story-subpage">
@@ -42,7 +48,7 @@ export default function OtherProfileView({ userId, username, onBack, onViewTree,
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18 }}>
-        <div className="story-avatar story-avatar--lg">{username.trim().charAt(0).toUpperCase() || '?'}</div>
+        <div className="story-avatar story-avatar--lg"><UserAvatar avatarUrl={avatarUrl} fallback={username.trim().charAt(0).toUpperCase() || '?'} /></div>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xl)', color: 'var(--g800)' }}>{username}</div>
       </div>
 

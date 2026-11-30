@@ -41,6 +41,7 @@ import { EXP_PER_LEVEL, type MbtiType, type QuestCategory, type PostItData } fro
 import type { LeaderboardPlayer } from '../../config/leaderboardData'
 import type { QuestTabId } from '../../config/questCatalog'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import { Z_INDEX } from '../../config/zIndex'
 import './Dashboard.css'
 import '../leaderboard/leaderboardRow.css'
 
@@ -76,6 +77,7 @@ import { useHomeWeather } from '../../hooks/useHomeWeather'
 import { computeCalorieTarget, getOverCalorieStreak, getVisibleRocks, MEALS_CHANGED_EVENT, OVER_CALORIE_STREAK_DAYS } from '../../utils/nutrition'
 import { posterOf } from '../../utils/videoPoster'
 import PageTour from '../tour/PageTour'
+import UserAvatar from '../ui/UserAvatar'
 const TreeSummaryModal = lazy(() => import('../tree/TreeSummaryModal'))
 // [ใหม่ — ฟีเจอร์สตอรี่] เดิมปุ่มนี้ชื่อ "โพสต์" (📝) เป็น placeholder ล้วนๆ (setInfoAlert
 // เฉยๆ) ตอนนี้เปลี่ยนเป็น "สตอรี่" เปิดหน้า Feed/Search/Activity/Profile ภายในตัวเองจริง
@@ -101,12 +103,12 @@ export default function Dashboard() {
 
   const {
     questLogs, moodEntries, journalEntries, treeGrowthPulse, hasSoot, completedQuestCount,
-    handleToggleQuest, markIncineratorFailed, moodCheckinStatus,
+    handleToggleQuest, markIncineratorFailed, moodCheckinStatus, questPhotoError, dismissQuestPhotoError,
   } = useProgress()
 
   const { handleMoodSubmit, earnedBadges, postIts, movePostIt, archivePostIt } = useMental()
   const { isMuted } = useAudio()
-  const { t } = useLanguage()
+  const { t, tv } = useLanguage()
 
   const {
     settings, modals, leaderboardCollapsed, decorationPositions, activePostIt, anyModalOpen,
@@ -257,8 +259,8 @@ export default function Dashboard() {
     const s = friendWater.summary
     if (s?.wateredToday) {
       setInfoAlert(s.friendWateredToday
-        ? 'วันนี้รดน้ำให้กันครบแล้ว พรุ่งนี้มารดใหม่นะ 💧'
-        : `วันนี้คุณรดน้ำให้ ${viewingPlayer.username} แล้ว รอเพื่อนรดกลับก่อนเที่ยงคืนนะ 💧`)
+        ? t('home.water.bothDoneToday')
+        : tv('home.water.waitFriend', { name: viewingPlayer.username }))
       return
     }
     if (s?.status === 'broken') { setRecoverFor(viewingPlayer.id); return }
@@ -274,7 +276,7 @@ export default function Dashboard() {
   const handleAddFriend = () => {
     if (!viewingPlayer) return
     toggleFollow(viewingPlayer.id)
-    setInfoAlert(`เพิ่ม ${viewingPlayer.username} แล้ว! แตะหยดน้ำเพื่อรดน้ำให้ได้เลย 💧`)
+    setInfoAlert(tv('home.friendAdded', { name: viewingPlayer.username }))
   }
   const handleFriendPour = async (): Promise<boolean> => {
     try {
@@ -286,7 +288,7 @@ export default function Dashboard() {
       }
       return true
     } catch (err) {
-      setInfoAlert(err instanceof Error && err.message ? err.message : 'รดน้ำไม่สำเร็จ ลองใหม่อีกครั้งนะ')
+      setInfoAlert(err instanceof Error && err.message ? err.message : t('home.water.failed'))
       return false
     }
   }
@@ -297,10 +299,10 @@ export default function Dashboard() {
     waterResultRef.current = { full: false, streak: 0, reward: null }
     if (full) setWaterCelebrateKey((k) => k + 1)
     // [แก้ตามที่ระบุ] บอกผลทุกครั้งหลังรด — เดิมรดสำเร็จแล้วเงียบ เห็นแค่สีหยดน้ำเปลี่ยน ผู้ใช้ไม่แน่ใจว่ารดแล้ว
-    const name = viewingPlayer?.username ?? 'เพื่อน'
-    if (reward) setInfoAlert(`รดน้ำให้กันครบ ${reward.streak} วัน! ได้รับ${exchangeCardLabel(reward.code)} 1 ใบ (เพื่อนก็ได้สุ่มการ์ดด้วยนะ)`)
-    else if (full) setInfoAlert(`รดน้ำให้กันครบทั้งคู่แล้ว 💧 ต่อเนื่อง ${streak} วัน`)
-    else setInfoAlert(`รดน้ำให้ ${name} แล้ว 💧 ถ้าเขารดกลับวันนี้ จะเริ่มนับวันต่อเนื่อง`)
+    const name = viewingPlayer?.username ?? t('home.friendFallback')
+    if (reward) setInfoAlert(tv('home.water.reward', { streak: reward.streak, card: exchangeCardLabel(reward.code) }))
+    else if (full) setInfoAlert(tv('home.water.bothDone', { streak }))
+    else setInfoAlert(tv('home.water.sent', { name }))
   }
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -511,7 +513,7 @@ export default function Dashboard() {
     ])
     const blob = await captureWithTimeout.catch(() => null)
     if (!blob) {
-      setInfoAlert('สร้างรูปต้นไม้ไม่สำเร็จ ลองใหม่อีกครั้งนะ')
+      setInfoAlert(t('home.share.failed'))
       return
     }
 
@@ -519,7 +521,7 @@ export default function Dashboard() {
     const shareData = {
       files: [file],
       title: 'ARBOR HORIZON',
-      text: 'ต้นไม้แห่งชีวิตของฉันใน ARBOR HORIZON 🌱',
+      text: t('home.share.text'),
     }
 
     if (navigator.canShare?.(shareData)) {
@@ -537,7 +539,7 @@ export default function Dashboard() {
     a.download = 'arbor-horizon-tree.png'
     a.click()
     URL.revokeObjectURL(url)
-    setInfoAlert('ดาวน์โหลดรูปต้นไม้แล้ว! เอาไปแชร์ต่อได้เลย 🌳')
+    setInfoAlert(t('home.share.downloaded'))
   }
 
   /** [ใหม่] แปลงคะแนนสะสม 3 หมวดของ "คนอื่น" เป็น level ต้นไม้ — สูตรเดียวกับ backend
@@ -642,7 +644,7 @@ export default function Dashboard() {
           key={calorieReward.rewarded.key}
           onClose={calorieReward.dismiss}
           items={[
-            { key: 'coins', image: BADGE_ICONS.coins, amount: `+${calorieReward.rewarded.coins}`, label: 'เหรียญ' },
+            { key: 'coins', image: BADGE_ICONS.coins, amount: `+${calorieReward.rewarded.coins}`, label: t('common.coins') },
             { key: 'exp', image: BADGE_ICONS.exp, amount: `+${calorieReward.rewarded.exp}`, label: 'EXP' },
           ]}
         />
@@ -689,7 +691,8 @@ export default function Dashboard() {
         <div className="game-top-hud" ref={hudRef}>
           <div className="hud-pill hud-pill--level" data-tour="home-level">
             {/* รูปเลเวล = Seed.png (EXP.png ใช้กับแถบ EXP ข้างๆ) */}
-            <img src={BADGE_ICONS.seed} className="icon-img hud-icon" alt="" />
+            {/* มีรูปโปรไฟล์ → แสดงแทนรูปเมล็ด (ไม่มี = Seed.png เดิม) */}
+            <UserAvatar avatarUrl={userData.avatarUrl} className="icon-img hud-icon" fallback={<img src={BADGE_ICONS.seed} className="icon-img hud-icon" alt="" />} />
             <span>{userData.mbtiType} Lv.{userData.level}</span>
             <HudDelta value={userData.level} ready={!isLoadingUser} format={() => 'Level up!'} />
           </div>
@@ -723,7 +726,7 @@ export default function Dashboard() {
 
       {/* [แก้ตามที่ระบุ] โหมดดูต้นไม้ของฉัน — ปุ่มกลับมุมซ้ายบน (แบบเดียวกับตอนดูต้นไม้เพื่อน) */}
       {treeOnlyView && !viewingPlayer && (
-        <button className="dashboard__back-btn lb-banner" onClick={() => setTreeOnlyView(false)} aria-label="กลับ" title="กลับ">
+        <button className="dashboard__back-btn lb-banner" onClick={() => setTreeOnlyView(false)} aria-label={t('common.back')} title={t('common.back')}>
           <img src={BADGE_ICONS.back} className="icon-img" alt="" />
         </button>
       )}
@@ -734,10 +737,10 @@ export default function Dashboard() {
             {/* [แก้ตามที่ระบุ] ปุ่มกลับบ้านเหลือแค่ไอคอน Return — ข้อความ "กลับบ้าน" ชนป้ายชื่อต้นไม้เพื่อนบนจอเล็ก */}
             {/* [แก้ตามที่ระบุ] หน้าดูต้นไม้เพื่อน: ปุ่มกลับเป็นไอคอนล้วน (ไม่มีกรอบ/พื้น) — ปุ่มโหมดดูต้นไม้ของฉันยังเป็นป้ายเดิม */}
             <PageTour tourId="friendTree" enabled={!anyModalOpen && waterCanFor === null && recoverFor === null} />
-            <button className="dashboard__back-btn dashboard__back-btn--icon" data-tour="friend-back" onClick={() => setViewingPlayer(null)} aria-label="กลับบ้าน" title="กลับบ้าน">
+            <button className="dashboard__back-btn dashboard__back-btn--icon" data-tour="friend-back" onClick={() => setViewingPlayer(null)} aria-label={t('home.backHome')} title={t('home.backHome')}>
               <img src={BADGE_ICONS.back} className="icon-img" alt="" />
             </button>
-            <div className="dashboard__viewing-name-pill lb-banner" data-tour="friend-name">ต้นไม้ของ {viewingPlayer.username}</div>
+            <div className="dashboard__viewing-name-pill lb-banner" data-tour="friend-name">{tv('home.friendTree', { name: viewingPlayer.username })}</div>
             <ErrorBoundary scope="ต้นไม้">
               <TreeOfLife
                 userSeed={viewingPlayer.id}
@@ -810,7 +813,7 @@ export default function Dashboard() {
 
         {!hideHomeChrome && daysSinceLastOracle !== null && daysSinceLastOracle >= 2 && (
           <button className="dashboard__oracle-nudge" onClick={handleOpenOracleFromTooltip}>
-            ไม่ได้สุ่มไพ่ทิพย์มา {daysSinceLastOracle} วันแล้ว
+            {tv('home.oracleNudge', { n: daysSinceLastOracle })}
           </button>
         )}
 
@@ -826,6 +829,7 @@ export default function Dashboard() {
             onToggle={() => setLeaderboardCollapsed((c) => !c)}
             myMbti={userData.mbtiType as MbtiType}
             myName={userData.username}
+            myAvatarUrl={userData.avatarUrl}
             myLevel={userData.level}
             myKnowledgeStack={userData.knowledgeStack}
             myHealthStack={userData.healthStack}
@@ -851,8 +855,8 @@ export default function Dashboard() {
                 className="game-icon-btn tree-info-btn dashboard__friend-card-toggle"
                 data-tour="friend-card"
                 onClick={() => setShownFriendCardId((id) => (id === viewingPlayer.id ? null : viewingPlayer.id))}
-                title={`ข้อมูลต้นไม้ของ ${viewingPlayer.username}`}
-                aria-label={`ข้อมูลต้นไม้ของ ${viewingPlayer.username}`}
+                title={tv('home.treeInfoOf', { name: viewingPlayer.username })}
+                aria-label={tv('home.treeInfoOf', { name: viewingPlayer.username })}
               >
                 <img src={BADGE_ICONS.tree} className="icon-img" alt="" />
               </button>
@@ -959,14 +963,14 @@ export default function Dashboard() {
           setInfoAlert "เร็วๆ นี้") */}
       {!hideHomeChrome && (
         <div className="dashboard__corner-actions dashboard__corner-actions--right">
-          <button className="game-icon-btn" data-tour="home-share" onClick={handleShare} title="แชร์">
+          <button className="game-icon-btn" data-tour="home-share" onClick={handleShare} title={t('home.share')}>
             <img src={BADGE_ICONS.share} className="icon-img" alt="" />
           </button>
           <button
             className="game-icon-btn"
             data-tour="home-friends"
             onClick={() => openMainPanel('friends')}
-            title="เพื่อน"
+            title={t('home.friends')}
           >
             <img src={BADGE_ICONS.friends} className="icon-img" alt="" />
           </button>
@@ -982,6 +986,7 @@ export default function Dashboard() {
         onOpenQuestCategory={handleOpenQuestCategory}
         onOpenShop={() => openMainPanel('shop')}
         onOpenProfile={() => openMainPanel('profile')}
+        profileAvatarUrl={userData.avatarUrl}
         onOpenStory={() => { setStoryInitialPostId(null); openMainPanel('story') }}
         onQuestsMenuOpen={() => { MAIN_PANEL_KEYS.forEach((k) => { if (k !== 'quests') closeModal(k) }) }}
         onGoHome={handleGoHome}
@@ -1083,7 +1088,7 @@ export default function Dashboard() {
         <Suspense fallback={null}>
           <AnimatePresence>
             <m.div key="leaderboard" className="dashboard__modal-layer" {...sceneEnter}>
-              <Leaderboard onClose={() => closeModal('leaderboard')} myMbti={userData.mbtiType as MbtiType} myName={userData.username} onPlayerClick={setViewingPlayer} />
+              <Leaderboard onClose={() => closeModal('leaderboard')} myMbti={userData.mbtiType as MbtiType} myName={userData.username} myAvatarUrl={userData.avatarUrl} onPlayerClick={setViewingPlayer} />
             </m.div>
           </AnimatePresence>
         </Suspense>
@@ -1180,6 +1185,15 @@ export default function Dashboard() {
 
       {/* แจ้งผลปุ่มแชร์ (copy link fallback ตอนเบราว์เซอร์ไม่รองรับ navigator.share) */}
       <GameAlert open={infoAlert !== null} message={infoAlert ?? ''} icon="✨" onClose={() => setInfoAlert(null)} />
+      {/* [โหมด live] เควสถ่ายรูปอัปโหลดรูปไม่สำเร็จ → เควสไม่ถูกนับ (ProgressContext ย้อน log คืนแล้ว) */}
+      <GameAlert
+        open={questPhotoError !== null}
+        title={t('quest.photoErrorTitle')}
+        icon="📷"
+        message={questPhotoError === 'missing' ? t('quest.photoMissing') : t('quest.photoUploadFailed')}
+        zIndex={Z_INDEX.tour + 10}
+        onClose={dismissQuestPhotoError}
+      />
 
       {/* [ใหม่ — ตามที่ระบุรอบนี้ ข้อ 8] ป๊อปอัพแจ้งเลื่อนอันดับ — ปิดแล้วเคลียร์ rankUpInfo
           (lastKnownRank เองอัปเดตไปแล้วตั้งแต่ตอน handleMyRankChange เห็นอันดับใหม่ ไม่ต้อง

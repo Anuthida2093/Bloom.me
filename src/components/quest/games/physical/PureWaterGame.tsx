@@ -5,10 +5,12 @@ import { useProgress } from '../../../../context/ProgressContext'
 import { findQuestByCode } from '../../../../config/questCatalog'
 import './PureWaterGame.css'
 import { QUEST_ICONS } from '../../../../config/iconAssets'
+import { useLanguage } from '../../../../context/LanguageContext'
 
 const QUEST_CODE = 'phys-hydration-drop'
 
 export default function PureWaterGame({ finish, exit }: QuestGameProps) {
+  const { t } = useLanguage()
   // สเตทสำหรับจัดการหน้าจอ: 'intro' (หน้าหลัก) | 'camera-before' (กล้องถ่ายก่อนดื่ม) | 'camera-after' (กล้องถ่ายหลังดื่ม)
   const [step, setStep] = useState<'intro' | 'camera-before' | 'camera-after'>('intro')
   
@@ -41,9 +43,11 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
   const handleSubmit = () => {
     if (photoBefore && photoAfter) {
       // เรียกฟังก์ชัน finish เพื่อจบรอบและรับรางวัล
+      // photos (ก่อน/หลังดื่ม) → quest.api อัปโหลดเป็น payload.photoPaths ตอนโหมด live (mock ตัดทิ้ง)
       finish({
         status: 'COMPLETED',
-        steps: 1 
+        steps: 1,
+        photos: [photoBefore, photoAfter],
       })
       // หากต้องการให้ผู้เล่นทำรอบต่อไปได้โดยไม่ต้องปิดป๊อปอัป ให้เปิดคอมเมนต์ด้านล่างครับ:
       // setRoundsCompleted(prev => prev + 1)
@@ -74,9 +78,9 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
 
   return (
     <div className="pure-water-game">
-      <h2 className="pure-water-title">น้ำพุหล่อเลี้ยงราก</h2>
+      <h2 className="pure-water-title">{t('water.title')}</h2>
       <p className="pure-water-desc">
-        ถ่ายรูปแก้วน้ำเต็ม แล้วถ่ายอีกครั้งตอนดื่มหมดแก้ว เพื่อยืนยันว่าดื่มน้ำจริง
+        {t('water.desc')}
       </p>
 
       {/* วงกลมแสดงเปอร์เซ็นต์ */}
@@ -105,12 +109,12 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
         {/* กรอบที่ 1: ก่อนดื่ม */}
         <div className="pure-water-frame-box" onClick={() => setStep('camera-before')}>
           {photoBefore ? (
-            <img src={photoBefore} alt="ก่อนดื่ม" className="pure-water-photo" />
+            <img src={photoBefore} alt={t('water.beforeAlt')} className="pure-water-photo" />
           ) : (
             <div className="pure-water-frame-empty">
               {/* [แก้ตามที่ระบุ] รูปของเควสแทนอีโมจิ 💧 / 🫙 — กรอบหลังดื่มใช้รูปเดียวกันแบบจางลง */}
               <img src={QUEST_ICONS['phys-hydration-drop']} alt="" className="pure-water-frame-icon" />
-              <span className="pure-water-frame-label">ยังไม่ดื่ม (เต็มแก้ว)</span>
+              <span className="pure-water-frame-label">{t('water.before')}</span>
             </div>
           )}
         </div>
@@ -118,11 +122,11 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
         {/* กรอบที่ 2: หลังดื่ม */}
         <div className="pure-water-frame-box" onClick={() => setStep('camera-after')}>
           {photoAfter ? (
-            <img src={photoAfter} alt="หลังดื่ม" className="pure-water-photo" />
+            <img src={photoAfter} alt={t('water.afterAlt')} className="pure-water-photo" />
           ) : (
             <div className="pure-water-frame-empty">
               <img src={QUEST_ICONS['phys-hydration-drop']} alt="" className="pure-water-frame-icon pure-water-frame-icon--empty" />
-              <span className="pure-water-frame-label">ดื่มแล้ว (หมดแก้ว)</span>
+              <span className="pure-water-frame-label">{t('water.after')}</span>
             </div>
           )}
         </div>
@@ -131,11 +135,11 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
       {/* ปุ่มบันทึก จะโชว์ก็ต่อเมื่อถ่ายครบทั้ง 2 รูปแล้ว */}
       {photoBefore && photoAfter ? (
         <button className="lb-btn pure-water-submit-btn" onClick={handleSubmit}>
-          บันทึก
+          {t('common.save')}
         </button>
       ) : (
         <button className="pure-water-cancel-btn" onClick={exit}>
-          ปิด
+          {t('common.close')}
         </button>
       )}
     </div>

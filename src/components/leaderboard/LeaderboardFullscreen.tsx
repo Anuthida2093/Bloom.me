@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MBTI_TREE_THEME, type MbtiType } from '../../types'
 import MiniTree from '../tree/MiniTree'
+import UserAvatar from '../ui/UserAvatar'
 import { RANK_CATEGORIES, type LeaderboardPlayer, type RankCategory } from '../../config/leaderboardData'
 import { useLeaderboard } from '../../hooks/useLeaderboard'
 import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets'
@@ -53,7 +54,7 @@ export default function LeaderboardFullscreen({ initialCategory, me, onClose, on
         <div className="lb-frame__banner">
           <img src={BADGE_ICONS.trophy} className="icon-img" alt="" /> {t('lb.title')}
         </div>
-        <button type="button" className="lb-full__close" onClick={onClose} aria-label="ปิด" title="ปิด">
+        <button type="button" className="lb-full__close" onClick={onClose} aria-label={t('common.close')} title={t('common.close')}>
           <img src={BADGE_ICONS.close} alt="" />
         </button>
 
@@ -89,7 +90,7 @@ export default function LeaderboardFullscreen({ initialCategory, me, onClose, on
                   <span className="lb-full__rank">
                     {i < 3 ? <img src={RANK_ICONS[i]} alt={`${i + 1}`} /> : i + 1}
                   </span>
-                  <MiniTree theme={theme} size={34} />
+                  <UserAvatar avatarUrl={p.avatarUrl} size={34} fallback={<MiniTree theme={theme} size={34} />} />
                   <span className="lb-full__who">
                     <span className="lb-full__name">{isMe ? `${p.username || t('lb.you')} (${t('lb.me')})` : p.username}</span>
                     <span className="lb-full__mbti">{p.mbtiType}</span>

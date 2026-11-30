@@ -13,6 +13,7 @@ import PostImageCarousel from './PostImageCarousel'
 import { HeartLeafIcon, CommentIcon, ShareIcon, BookmarkIcon, VerifiedBadge } from './storyIcons'
 import { BADGE_ICONS } from '../../config/iconAssets'
 import { useSavedPost } from '../../utils/savedPosts'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   PostCard — [แก้รอบนี้] การ์ดโพสต์ที่ใช้ซ้ำทุกที่ (ฟีดหลัก/โปรไฟล์/โพสต์ปิดโปรไฟล์/
@@ -84,7 +85,7 @@ export default function PostCard({ post }: { post: PostData }) {
       <div className="story-post-card__head">
         <div className={`story-avatar-ring${post.isAnonymous ? ' story-avatar-ring--anon' : ''}`}>
           <div className={`story-avatar story-avatar--clickable${post.isAnonymous ? ' story-avatar--anon' : ''}`} onClick={openAuthorProfile}>
-            {post.isAnonymous ? '?' : initialOf(post.authorName)}
+            {post.isAnonymous ? '?' : <UserAvatar avatarUrl={post.authorAvatarUrl} fallback={initialOf(post.authorName)} />}
           </div>
           {showFollowBadge && (
             <button

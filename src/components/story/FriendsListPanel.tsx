@@ -1,6 +1,7 @@
-import { MOCK_LEADERBOARD_PLAYERS } from '../../config/leaderboardData'
+import { useSocialProfiles, type SocialProfile } from '../../hooks/useSocialProfiles'
 import { useSocial } from '../../context/SocialContext'
 import { BADGE_ICONS } from '../../config/iconAssets'
+import UserAvatar from '../ui/UserAvatar'
 
 /*============================================================================*\
   FriendsListPanel — [แก้ตามที่ระบุ] "เพื่อน" = ติดตามกันทั้งสองฝ่ายเท่านั้น
@@ -18,16 +19,18 @@ interface FriendsListPanelProps {
 
 export default function FriendsListPanel({ onBack, onOpenChat }: FriendsListPanelProps) {
   const { following, followers, friends, toggleFollow, requestViewProfile } = useSocial()
-  const byId = (ids: string[]) => MOCK_LEADERBOARD_PLAYERS.filter((p) => ids.includes(p.id))
+  // mock: รายชื่อจำลองเดิม · live: id จริงจาก /social/following + /social/followers → ชื่อ/รูปจากข้อมูล backend ที่มี
+  const { resolveMany, nameOf } = useSocialProfiles()
+  const byId = (ids: string[]) => resolveMany(ids).map((p) => ({ ...p, username: nameOf(p) }))
 
   const friendPlayers = byId(friends)
   const pendingPlayers = byId(following.filter((id) => !followers.includes(id)))
   const followBackPlayers = byId(followers.filter((id) => !following.includes(id)))
 
-  const row = (player: { id: string; username: string }, actions: React.ReactNode) => (
+  const row = (player: Omit<SocialProfile, 'username'> & { username: string }, actions: React.ReactNode) => (
     <div key={player.id} className="story-friend-row">
       <button className="story-friend-row__clickable" onClick={() => requestViewProfile(player.id, player.username)}>
-        <div className="story-avatar story-avatar--sm">{player.username.trim().charAt(0).toUpperCase()}</div>
+        <div className="story-avatar story-avatar--sm"><UserAvatar avatarUrl={player.avatarUrl} fallback={player.username.trim().charAt(0).toUpperCase() || '?'} /></div>
         <span className="story-friend-row__name">{player.username}</span>
       </button>
       {actions}

@@ -14,14 +14,16 @@ interface NotificationPanelProps {
   onRead: (id: string) => void
 }
 
-function timeAgo(iso: string): string {
+type Tv = ReturnType<typeof useLanguage>['tv']
+
+function timeAgo(iso: string, tv: Tv): string {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (mins < 1) return 'เมื่อสักครู่'
-  if (mins < 60) return `${mins} นาทีที่แล้ว`
+  if (mins < 1) return tv('time.justNow', {})
+  if (mins < 60) return tv('time.minutesAgo', { n: mins })
   const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours} ชม.ที่แล้ว`
+  if (hours < 24) return tv('time.hoursAgo', { n: hours })
   const days = Math.floor(hours / 24)
-  return `${days} วันที่แล้ว`
+  return tv('time.daysAgo', { n: days })
 }
 
 /**
@@ -31,7 +33,7 @@ function timeAgo(iso: string): string {
  * เขียน positioning ใหม่ (ใช้ .dashboard__panel.dashboard__panel--right ครอบเหมือนกัน)
  */
 export default function NotificationPanel({ items, onOpenQuest, onOpenPost, onClose, onRead }: NotificationPanelProps) {
-  const { t } = useLanguage()
+  const { t, tv } = useLanguage()
   // [แก้ตามที่ระบุ] หน้าตาเดียวกับแผงข้อมูลต้นไม้: กรอบแบบกระดานจัดอันดับ ฟอนต์หน้า Welcome
   // รายการค่อยๆ ขึ้นมาทีละแถว จอเล็กเต็มจอ (InfoFramePanel)
   return (
@@ -61,7 +63,7 @@ export default function NotificationPanel({ items, onOpenQuest, onOpenPost, onCl
                   role={clickable ? 'button' : undefined}
                   tabIndex={clickable ? 0 : undefined}
                   onKeyDown={clickable ? (e) => { if (e.key === 'Enter') handleClick() } : undefined}
-                  aria-label={n.read ? undefined : 'ยังไม่อ่าน'}
+                  aria-label={n.read ? undefined : t('notif.unread')}
                 >
                   {n.iconIsImage ? (
                     <img src={n.icon} alt="" className="notification-panel__icon" />
@@ -70,7 +72,7 @@ export default function NotificationPanel({ items, onOpenQuest, onOpenPost, onCl
                   )}
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="notification-panel__text">{n.text}</div>
-                    <div className="notification-panel__time">{timeAgo(n.createdAt)}</div>
+                    <div className="notification-panel__time">{timeAgo(n.createdAt, tv)}</div>
                   </div>
                 </div>
               </FadeInText>

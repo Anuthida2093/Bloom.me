@@ -3,8 +3,10 @@ import CameraCapture from '../../shared/CameraCapture'
 import type { QuestGameProps } from '../../../../types.mental'
 import './PhotosynthesisGame.css'
 import { QUEST_ICONS } from '../../../../config/iconAssets'
+import { useLanguage } from '../../../../context/LanguageContext'
 
 export default function PhotosynthesisGame({ finish, exit }: QuestGameProps) {
+  const { t } = useLanguage()
   // สเตทสำหรับสลับหน้าจอระหว่าง 'intro' (หน้าหลัก) และ 'camera' (หน้ากล้อง)
   const [step, setStep] = useState<'intro' | 'camera'>('intro')
   
@@ -21,9 +23,11 @@ export default function PhotosynthesisGame({ finish, exit }: QuestGameProps) {
   const handleSubmit = () => {
     if (photo) {
       // จบเควสและส่งผลลัพธ์รับรางวัล
+      // photos → quest.api อัปโหลดเป็น payload.photoPaths ตอนโหมด live (mock ตัดทิ้ง)
       finish({
         status: 'COMPLETED',
-        steps: 1 
+        steps: 1,
+        photos: [photo],
       })
     }
   }
@@ -41,20 +45,20 @@ export default function PhotosynthesisGame({ finish, exit }: QuestGameProps) {
   // ==========================================
   return (
     <div className="photosynthesis-game">
-      <h2 className="photosynthesis-title">สังเคราะห์แสง / รับแดดยามเช้า</h2>
+      <h2 className="photosynthesis-title">{t('sunlit.title')}</h2>
       <p className="photosynthesis-desc">
-        รับแสงแดดอ่อนๆ ในยามเช้า ถ่ายรูปวิวแสงแดด 1 รูป เพื่อสะสมพลังงานให้ต้นไม้ของคุณ
+        {t('sunlit.desc')}
       </p>
 
       {/* กรอบสี่เหลี่ยมสำหรับถ่ายรูป (ขนาดใหญ่) */}
       <div className="photosynthesis-frame-box" onClick={() => setStep('camera')}>
         {photo ? (
-          <img src={photo} alt="แสงแดดยามเช้า" className="photosynthesis-photo" />
+          <img src={photo} alt={t('sunlit.photoAlt')} className="photosynthesis-photo" />
         ) : (
           <div className="photosynthesis-frame-empty">
             {/* [แก้ตามที่ระบุ] รูปของเควสแทนอีโมจิ ☀️ */}
             <img src={QUEST_ICONS['phys-sunlit-root']} alt="" className="photosynthesis-frame-icon" />
-            <span className="photosynthesis-frame-label">แตะเพื่อถ่ายรูปยามเช้า</span>
+            <span className="photosynthesis-frame-label">{t('sunlit.tapToShoot')}</span>
           </div>
         )}
       </div>
@@ -62,11 +66,11 @@ export default function PhotosynthesisGame({ finish, exit }: QuestGameProps) {
       {/* ปุ่มบันทึก จะโชว์ก็ต่อเมื่อถ่ายรูปแล้ว */}
       {photo ? (
         <button className="photosynthesis-submit-btn" onClick={handleSubmit}>
-          บันทึก (รับรางวัล)
+          {t('photoQuest.saveClaim')}
         </button>
       ) : (
         <button className="photosynthesis-cancel-btn" onClick={exit}>
-          ปิด
+          {t('common.close')}
         </button>
       )}
     </div>

@@ -18,12 +18,17 @@ const QUEST_CODE = 'phys-balanced-nutrients'
 /** ชั่วโมงที่เริ่มตัดสิน (เวลาเครื่อง — ตรงกับวันของบันทึกมื้ออาหารใน utils/nutrition.ts) */
 export const CALORIE_REWARD_HOUR = 18
 
+/** ส่งรางวัลอัตโนมัติไม่สำเร็จแล้ว รอเท่านี้ก่อนลองใหม่ */
+const RETRY_AFTER_FAIL_MS = 10 * 60_000
+
 const flagKey = (userId: string, d: Date) => `bloom:calorie-goal-reward:${userId}:${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
 
 export function useCalorieGoalReward(enabled: boolean) {
   const { userData, questLogs, handleToggleQuest } = useAppContext()
   const [rewarded, setRewarded] = useState<{ coins: number; exp: number; key: number } | null>(null)
   const latest = useRef({ userData, questLogs, handleToggleQuest })
+  /** เวลาที่ส่งล้มเหลวล่าสุด — เว้นช่วงก่อนลองใหม่ ไม่ให้ข้อความแจ้งเตือนเด้งทุกนาที */
+  const lastFailAt = useRef(0)
   useEffect(() => { latest.current = { userData, questLogs, handleToggleQuest } })
 
   useEffect(() => {
@@ -33,15 +38,26 @@ export function useCalorieGoalReward(enabled: boolean) {
       const now = new Date()
       if (!u.id || now.getHours() < CALORIE_REWARD_HOUR) return
       const target = computeCalorieTarget(u)
-      if (target === null || totalCalories(loadMeals(u.id, now)) < target) return
+      const meals = loadMeals(u.id, now)
+      if (target === null || totalCalories(meals) < target) return
       if (isQuestDoneNow(logs, QUEST_CODE, now)) return
+      if (now.getTime() - lastFailAt.current < RETRY_AFTER_FAIL_MS) return
       try {
         if (appStorage.getItem(flagKey(u.id, now))) return
         appStorage.setItem(flagKey(u.id, now), '1')
       } catch { return }
-      complete(QUEST_CODE, { calorieGoalMet: true, calorieTarget: target, autoAwardedAt: now.toISOString() })
+      // photos = รูปมื้ออาหารวันนี้ → quest.api อัปโหลดเป็น payload.photoPaths ตอนโหมด live (mock ตัดทิ้ง)
+      const photos = meals.map((m) => m.photo).filter(Boolean)
+      const key = Date.now()
+      void complete(QUEST_CODE, { calorieGoalMet: true, calorieTarget: target, autoAwardedAt: now.toISOString(), photos }).then((ok) => {
+        if (ok) return
+        lastFailAt.current = Date.now()
+        // ส่งไม่สำเร็จ (เช่นอัปโหลดรูปล้มเหลว) — เควสไม่ถูกนับ: ปลดธงให้ลองใหม่รอบถัดไป + ซ่อนป๊อปอัพรางวัล
+        try { appStorage.removeItem(flagKey(u.id, now)) } catch { /* storage ปิดอยู่ */ }
+        setRewarded((r) => (r?.key === key ? null : r))
+      })
       const def = findQuestByCode(QUEST_CODE)
-      setRewarded({ coins: def?.coinReward ?? 0, exp: def?.expReward ?? 0, key: Date.now() })
+      setRewarded({ coins: def?.coinReward ?? 0, exp: def?.expReward ?? 0, key })
     }
     check()
     const id = window.setInterval(check, 60_000)

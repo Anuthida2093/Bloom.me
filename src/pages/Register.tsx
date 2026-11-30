@@ -13,6 +13,7 @@ import { validatePasswordStrength } from '../utils/mockAuth'
 import { TESTER_REGISTER_DEFAULTS, isTesterCredentials } from '../utils/testerSession'
 import type { Gender } from '../types'
 import { BADGE_ICONS } from '../config/iconAssets'
+import { useLanguage } from '../context/LanguageContext'
 
 /**
  * Register — หน้าสมัครสมาชิก (route "/register")
@@ -31,6 +32,7 @@ import { BADGE_ICONS } from '../config/iconAssets'
 const VIDEO_SRC = '/assets/videos/intro/Reframer-Journal1.mp4'
 
 export default function Register() {
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const { registerUser } = useAppContext()
 
@@ -81,12 +83,12 @@ export default function Register() {
       if (err instanceof ApiError && err.status === 409) {
         setEmailError(
           <>
-            อีเมลนี้มีผู้ใช้งานแล้ว ลอง<Link to="/login" style={authLinkStyle}>เข้าสู่ระบบ</Link>
-            {' '}หรือ<Link to="/forgot-password" style={authLinkStyle}>กู้รหัสผ่าน</Link>แทน
+            {t('auth.emailTaken')}<Link to="/login" style={authLinkStyle}>{t('auth.login')}</Link>
+            {t('auth.emailTakenOr')}<Link to="/forgot-password" style={authLinkStyle}>{t('auth.recoverPassword')}</Link>{t('auth.emailTakenEnd')}
           </>,
         )
       } else {
-        setEmailError(err instanceof ApiError ? err.userMessage : 'สมัครสมาชิกไม่สำเร็จ ลองอีกครั้ง')
+        setEmailError(err instanceof ApiError ? err.userMessage : t('auth.registerFailed'))
       }
     } finally {
       setIsSubmitting(false)
@@ -96,10 +98,10 @@ export default function Register() {
   const fieldProps = { onFocus: handleAuthFieldFocus, onBlur: handleAuthFieldBlur, style: authFieldStyle }
 
   return (
-    <AuthLayout title="สมัครสมาชิก" subtitle="สร้างบัญชีเพื่อเริ่มปลูกต้นไม้ของคุณ" logoFallback="🌱" maxWidth={440} videoSrc={VIDEO_SRC}>
+    <AuthLayout title={t('auth.register')} subtitle={t('auth.registerSubtitle')} logoFallback="🌱" maxWidth={440} videoSrc={VIDEO_SRC}>
       <form className="auth-card" onSubmit={handleSubmit} style={{ ...authCardStyle, display: 'flex', flexDirection: 'column', gap: 14 }}>
         <label style={authLabelStyle}>
-          อีเมล
+          {t('auth.email')}
           <input
             type="email" value={email}
             onChange={(e) => { setEmail(e.target.value); setEmailError(null) }}
@@ -109,16 +111,16 @@ export default function Register() {
         {emailError && <div style={{ ...authErrorBoxStyle, marginTop: -6 }}>⚠️ {emailError}</div>}
 
         <label style={authLabelStyle}>
-          ชื่อผู้ใช้
-          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ชื่อที่ใช้แสดงในแอป" required {...fieldProps} />
+          {t('auth.username')}
+          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('auth.usernamePlaceholder')} required {...fieldProps} />
         </label>
 
         <label style={authLabelStyle}>
-          รหัสผ่าน
+          {t('auth.password')}
           <PasswordInput
             value={password}
             onChange={(v) => { setPassword(v); setPasswordError(null) }}
-            placeholder="อย่างน้อย 8 ตัวอักษร มีตัวอักษรและตัวเลข"
+            placeholder={t('auth.passwordHint')}
             required
             {...fieldProps}
           />
@@ -131,39 +133,39 @@ export default function Register() {
         {/* [ใหม่] เพศ — บังคับเลือกก่อนสมัครสำเร็จ ใช้คำนวณชุดภาพ "รูปร่างของคุณ" คู่กับ
             ส่วนสูง/น้ำหนักด้านล่าง จึงวางไว้ติดกัน */}
         <label style={authLabelStyle}>
-          เพศ
+          {t('auth.gender')}
           <select
             value={gender}
             onChange={(e) => setGender(e.target.value as '' | Gender)}
             required
             {...fieldProps}
           >
-            <option value="" disabled>เลือกเพศ</option>
-            <option value="FEMALE">หญิง</option>
-            <option value="MALE">ชาย</option>
+            <option value="" disabled>{t('auth.genderPick')}</option>
+            <option value="FEMALE">{t('auth.female')}</option>
+            <option value="MALE">{t('auth.male')}</option>
           </select>
         </label>
 
         <div style={{ display: 'flex', gap: 10 }}>
           <label style={{ ...authLabelStyle, flex: 1 }}>
-            ส่วนสูง (ซม.)
+            {t('auth.heightCm')}
             <input type="number" min={50} max={250} value={height} onChange={(e) => setHeight(e.target.value)} placeholder="170" required {...fieldProps} />
           </label>
           <label style={{ ...authLabelStyle, flex: 1 }}>
-            น้ำหนัก (กก.)
+            {t('auth.weightKg')}
             <input type="number" min={20} max={300} value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="60" required {...fieldProps} />
           </label>
         </div>
 
         <button type="submit" disabled={isSubmitting} {...authPrimaryButtonHandlers} style={authPrimaryButtonStyle(isSubmitting)}>
-          {isSubmitting ? 'กำลังสมัครสมาชิก...' : 'สมัครสมาชิก'}
+          {isSubmitting ? t('auth.registering') : t('auth.register')}
         </button>
 
         <div style={authMutedTextStyle}>
-          มีบัญชีอยู่แล้ว? <Link to="/login" style={authLinkStyle}>เข้าสู่ระบบ</Link>
+          {t('auth.haveAccount')} <Link to="/login" style={authLinkStyle}>{t('auth.login')}</Link>
         </div>
         <div style={{ textAlign: 'center' }}>
-          <Link to="/" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)' }}><img src={BADGE_ICONS.back} className="icon-img" alt="" /> กลับหน้าหลัก</Link>
+          <Link to="/" style={{ fontSize: 12, color: 'var(--lb-card-text-sub)' }}><img src={BADGE_ICONS.back} className="icon-img" alt="" /> {t('auth.backToHome')}</Link>
         </div>
       </form>
     </AuthLayout>

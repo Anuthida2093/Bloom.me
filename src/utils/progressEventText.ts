@@ -43,9 +43,26 @@ function fill(template: string, vars: Record<string, string | number>, icon: str
 /** tv แทนค่าตัวแปรเองอยู่แล้ว — ส่ง {icon} กลับเป็นตัวเดิมเพื่อมาแยกเป็นรูปทีหลัง */
 const KEEP_ICON = { icon: '{icon}' }
 
+/** ชื่อผู้ใช้จากเหตุการณ์ — backend อาจส่ง user เป็น null/ไม่มี (บัญชีถูกลบ ฯลฯ) → ใช้ชื่อสำรอง */
+function eventUserName(event: ProgressEvent | null | undefined, tv: Tv): string {
+  const raw = (event as { user?: { username?: unknown } | null } | null | undefined)?.user?.username
+  const name = typeof raw === 'string' ? raw.trim() : ''
+  return name || tv('feed.someone', {})
+}
+
+/** เหตุการณ์ 1 รายการที่ข้อมูลไม่ครบต้องไม่ทำให้หน้าหลักพัง — ห่อด้วย try/catch แล้วคืนข้อความกลาง */
 export function describeProgressEventView(event: ProgressEvent, tv: Tv, language: 'th' | 'en'): ProgressEventView {
-  const name = event.user.username
-  const { payload } = event
+  try {
+    return describeUnsafe(event, tv, language)
+  } catch {
+    const text = tv('feed.generic', { name: eventUserName(event, tv) }).replace(/\s+/g, ' ').trim()
+    return { lead: BADGE_ICONS.questTab, parts: [text], text }
+  }
+}
+
+function describeUnsafe(event: ProgressEvent, tv: Tv, language: 'th' | 'en'): ProgressEventView {
+  const name = eventUserName(event, tv)
+  const payload: ProgressEvent['payload'] = (event.payload && typeof event.payload === 'object') ? event.payload : {}
   let lead: string = BADGE_ICONS.questTab
   let key: TranslationKey
   let vars: Record<string, string | number> = { name }
@@ -88,6 +105,9 @@ export function describeProgressEventView(event: ProgressEvent, tv: Tv, language
       vars = { name, rank, category: cat?.label ?? '' }
       break
     }
+    default:
+      // ชนิดเหตุการณ์ใหม่ที่หน้าเว็บยังไม่รู้จัก — แสดงข้อความกลางแทน
+      key = 'feed.generic'
   }
 
   const parts = fill(tv(key, { ...vars, ...KEEP_ICON }), vars, icon)
