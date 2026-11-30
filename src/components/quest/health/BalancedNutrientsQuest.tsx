@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isSameBangkokDay } from '../../../utils/progression'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppContext } from '../../../context/AppContext'
 import { playSfx } from '../../../utils/audioPlayer'
@@ -131,8 +132,7 @@ export default function BalancedNutrientsQuest({ onComplete, onClose }: Balanced
 
   /** ทำเควสนี้สำเร็จไปแล้ววันนี้ — ยังถ่ายบันทึกมื้อต่อได้ แต่ไม่มีปุ่มรับรางวัลซ้ำ */
   const completedToday = questLogs.some((l) =>
-    l.quest?.code === QUEST_CODE && l.status === 'COMPLETED' && !!l.completedAt &&
-    new Date(l.completedAt).toDateString() === new Date().toDateString())
+    l.quest?.code === QUEST_CODE && l.status === 'COMPLETED' && isSameBangkokDay(l.completedAt))
   const [toast, setToast] = useState<string | null>(null)
   /** [ใหม่ — เลิก mock auto-approve] error จาก analyzeFoodPhoto() จริง (ไม่พบอาหารในรูป/
    * เรียก AI ไม่สำเร็จ) — แสดงเป็น banner แยกจาก toast ปกติ (สีเตือน ไม่หายเองเร็วเท่า toast) */

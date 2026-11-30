@@ -9,6 +9,7 @@ import type { ActivityItem } from '../types'
 import { describeStepChest } from '../config/stepChest'
 import { readStepSettlements, STEP_SETTLED_EVENT, type StepSettlementRecord } from '../services/stepSettlement'
 import { localDateKey } from '../services/api/progression.api'
+import { isSameBangkokDay } from '../utils/progression'
 
 /*============================================================================*\
   useNotifications — [ไฟล์ใหม่ตามที่ระบุ] แจ้งเตือนรวม "แบบ derived" ล้วนๆ
@@ -156,7 +157,7 @@ export function useNotifications() {
       const prev = latestCompletedAtByCode.get(log.quest.code)
       if (!prev || log.completedAt > prev) latestCompletedAtByCode.set(log.quest.code, log.completedAt)
 
-      if (new Date(log.completedAt).toDateString() !== todayStr) continue
+      if (!isSameBangkokDay(log.completedAt, now)) continue // ตัดวันตามเวลาไทยเหมือน questCompletion/backend
       todayCountByCode.set(log.quest.code, (todayCountByCode.get(log.quest.code) ?? 0) + 1)
     }
 
@@ -181,7 +182,7 @@ export function useNotifications() {
       const { daily, side } = QUEST_CATALOG_BY_TAB[tab]
       const doneDailyToday = daily
         .map((d) => ({ code: d.code, at: latestCompletedAtByCode.get(d.code) }))
-        .filter((d) => d.at && new Date(d.at).toDateString() === todayStr)
+        .filter((d) => isSameBangkokDay(d.at, now))
         .map((d) => d.at as string)
         .sort()
       for (const q of [...daily, ...side]) {

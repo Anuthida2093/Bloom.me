@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { isSameBangkokDay } from '../../../../utils/progression'
 import { useQueryClient } from '@tanstack/react-query'
 import type { QuestGameProps } from '../../../../types.mental'
 import { useAppContext } from '../../../../context/AppContext'
@@ -43,8 +44,7 @@ export default function DeepRootGame({ finish, strictMode, skip }: QuestGameProp
   const [phase, setPhase] = useState<Phase>('idle')
   // รอบที่ทำไปแล้ววันนี้ (เควสนี้สำเร็จกี่ครั้งวันนี้) — ล็อกค่าไว้ตอนเปิดหน้า ไม่เปลี่ยนกลางรอบ
   const [todaysRounds] = useState(() => questLogs.filter((l) =>
-    l.quest?.code === 'know-deep-root' && l.status === 'COMPLETED' && l.completedAt
-    && new Date(l.completedAt).toDateString() === new Date().toDateString()))
+    l.quest?.code === 'know-deep-root' && l.status === 'COMPLETED' && isSameBangkokDay(l.completedAt)))
   const round = Math.min(todaysRounds.length + 1, MAX_ROUNDS_PER_DAY)
   /** รอบนี้คือรอบที่ 3 และสองรอบก่อนหน้าไม่ได้กดข้าม → จบแล้วได้รางวัลพิเศษ */
   const earnsThreeRoundBonus = round === MAX_ROUNDS_PER_DAY && todaysRounds.every((l) => l.payload?.skipped !== true)

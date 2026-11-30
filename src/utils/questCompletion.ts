@@ -1,5 +1,6 @@
 import type { QuestLogEntry } from '../types'
 import { KNOWLEDGE_DAILY, findQuestByCode } from '../config/questCatalog'
+import { isSameBangkokDay } from './progression'
 
 /*============================================================================*\
   questCompletion.ts — "เควสนี้ถือว่าทำแล้วตอนนี้ไหม" ที่เดียวทั้งแอป
@@ -14,8 +15,10 @@ import { KNOWLEDGE_DAILY, findQuestByCode } from '../config/questCatalog'
 
 export const LEARNING_DAILY_CODES = KNOWLEDGE_DAILY.map((q) => q.code)
 
+/** "วันนี้" ตามเวลาไทย (Asia/Bangkok) เหมือน backend — เดิมใช้ toDateString() ซึ่งเป็นโซนเวลาเครื่อง
+ *  เครื่องที่ตั้งโซนอื่น (เช่นเดินทาง) เห็นเควสรีเซ็ตคนละเวลากับเซิร์ฟเวอร์ (audit #14) */
 function isToday(iso: string | null | undefined, now: Date): boolean {
-  return !!iso && new Date(iso).toDateString() === now.toDateString()
+  return isSameBangkokDay(iso, now)
 }
 
 function completedLogs(logs: QuestLogEntry[], code: string): QuestLogEntry[] {

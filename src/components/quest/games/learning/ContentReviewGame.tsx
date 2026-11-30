@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { isSameBangkokDay } from '../../../../utils/progression'
 import type { QuestGameProps } from '../../../../types.mental'
 import { useAppContext } from '../../../../context/AppContext'
 import { addTimeCapsules } from '../../../../utils/timeCapsules'
@@ -56,10 +57,8 @@ export default function ContentReviewGame({ finish }: QuestGameProps) {
   /** เป้าหมาย Active Focus ที่ทำสำเร็จวันนี้ (ถ้ามี) — โชว์ให้เห็นว่ากำลังนัดทบทวนอะไร
    *  ตรงกับ QuestLog.sourceQuestLogId ที่ backend เตรียมไว้ (ดู schema.prisma) */
   const todaysGoalLog = useMemo(() => {
-    const todayStr = new Date().toDateString()
     return questLogs.find((l) =>
-      l.quest?.code === 'know-active-focus' && l.status === 'COMPLETED' &&
-      l.completedAt && new Date(l.completedAt).toDateString() === todayStr,
+      l.quest?.code === 'know-active-focus' && l.status === 'COMPLETED' && isSameBangkokDay(l.completedAt),
     )
   }, [questLogs])
 
@@ -68,11 +67,10 @@ export default function ContentReviewGame({ finish }: QuestGameProps) {
   /** [เชื่อมเควสเสริม] หัวข้อที่ "ลืม" จากเควสเทกระเป๋าความจำผ่านเสียงวันนี้ (BrainDumpGame ส่ง
    *  missedTopics มาใน payload) — นัดทบทวนหัวข้อเหล่านี้ไปพร้อมกันในแคปซูลเวลา */
   const reviewTopics = useMemo(() => {
-    const todayStr = new Date().toDateString()
     const topics = new Set<string>()
     for (const l of questLogs) {
       if (l.quest?.code !== 'know-brain-dump' || l.status !== 'COMPLETED' || !l.completedAt) continue
-      if (new Date(l.completedAt).toDateString() !== todayStr) continue
+      if (!isSameBangkokDay(l.completedAt)) continue
       const missed = l.payload?.missedTopics
       if (Array.isArray(missed)) for (const t of missed) if (typeof t === 'string' && t.trim()) topics.add(t.trim())
     }

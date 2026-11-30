@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { isSameBangkokDay } from '../../../../utils/progression'
 import type { QuestGameProps } from '../../../../types.mental'
 import { useAppContext } from '../../../../context/AppContext'
 import { findQuestByCode } from '../../../../config/questCatalog'
@@ -28,12 +29,11 @@ export default function MirrorOfTruthGame({ finish }: QuestGameProps) {
 
   /** เควสที่ทำสำเร็จวันนี้ (ไม่รวมตัวเอง) — เควสที่ทำซ้ำหลายรอบแสดงครั้งเดียว ใช้รอบล่าสุด */
   const todaysQuests = useMemo(() => {
-    const todayStr = new Date().toDateString()
     const byCode = new Map<string, { code: string; title: string; completedAt: string }>()
     for (const l of questLogs) {
       const code = l.quest?.code
       if (!code || code === SELF_CODE || l.status !== 'COMPLETED' || !l.completedAt) continue
-      if (new Date(l.completedAt).toDateString() !== todayStr) continue
+      if (!isSameBangkokDay(l.completedAt)) continue
       const prev = byCode.get(code)
       if (prev && prev.completedAt >= l.completedAt) continue
       byCode.set(code, { code, title: findQuestByCode(code)?.titleTh ?? l.quest?.title ?? code, completedAt: l.completedAt })
