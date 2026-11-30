@@ -79,7 +79,9 @@ export function toUserData(raw: Record<string, unknown>, prev?: UserData): UserD
   return {
     ...(merged as unknown as UserData),
     id,
-    mbtiType: ((raw.mbtiType ?? base.mbtiType) as MbtiType | null),
+    // null จาก backend = "ยังไม่ได้เลือก MBTI" ต้องคงเป็น null (หน้าเลือก MBTI จึงขึ้น) — เดิมใช้ ??
+    // ทำให้ null กลายเป็นค่าเริ่มต้น INFP แล้วผู้ใช้ใหม่ข้ามหน้าเลือก MBTI ใช้ค่าเดิมเฉพาะเมื่อ response ไม่มี field นี้
+    mbtiType: (('mbtiType' in raw ? raw.mbtiType ?? null : base.mbtiType) as MbtiType | null),
     ...localOnly,
   }
 }
