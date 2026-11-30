@@ -23,3 +23,18 @@ describe('toUserData mbtiType', () => {
     expect(toUserData({ id: 'u1', coins: 5 }, prevUnset).mbtiType).toBeNull()
   })
 })
+
+describe('toUserData waterDrops (ค่าตัดสิน C: ยึด backend)', () => {
+  it('ใช้ค่าจาก backend แม้ในเครื่องมีค่าเก่าเก็บไว้', async () => {
+    const { setLocalExtras } = await import('../adapters')
+    setLocalExtras('u-water', { waterDrops: 99 })
+    expect(toUserData({ id: 'u-water', waterDrops: 7 }).waterDrops).toBe(7)
+  })
+
+  it('response ย่อยที่ไม่มี waterDrops → คงค่าเดิมในแคช ไม่เอาค่าในเครื่องมาทับ', async () => {
+    const { setLocalExtras } = await import('../adapters')
+    setLocalExtras('u-water2', { waterDrops: 99 })
+    const prev = { ...DEFAULT_USER_DATA, id: 'u-water2', waterDrops: 4 }
+    expect(toUserData({ id: 'u-water2', coins: 1 }, prev).waterDrops).toBe(4)
+  })
+})

@@ -3,7 +3,7 @@ import { getDb, updateDb, resetDb, switchActiveAccount } from '../mock/mockDb'
 import { DEFAULT_USER_DATA, type UserData, type MbtiType, type Gender } from '../../types'
 import { computeBmi, computeBodyType } from '../../utils/bmi'
 import { hashPasswordMock, verifyPasswordMock, generateMockResetToken } from '../../utils/mockAuth'
-import { setLocalExtras, toProfilePatchBody, toUserData } from './adapters'
+import { toProfilePatchBody, toUserData } from './adapters'
 import {
   TESTER_ACCOUNT_ID, TESTER_SEED_FRIEND_ID, TESTER_EMAIL, TESTER_PASSWORD, TESTER_USERNAME, TESTER_REGISTER_DEFAULTS,
   endTesterSession, isTesterCredentials, isTesterSession, startTesterSession,
@@ -329,9 +329,10 @@ export async function updateProfile(patch: Partial<UserData>): Promise<UserData>
       d.user = next
     }).user
   }
-  // waterDrops ยังไม่มีคอลัมน์ใน backend — เก็บในเครื่องแยกตาม user (ดู adapters.ts)
+  // [ค่าตัดสิน C] หยดน้ำยึด backend — ไม่เก็บค่าที่หน้าเว็บคำนวณเองไว้ในเครื่องอีก (PATCH /users/me ไม่รับ
+  // waterDrops) แหล่งหยดน้ำที่มีแค่ฝั่งหน้าเว็บ (ทริปก้าวตามสัดส่วน, ไพ่ทิพย์) จึงไม่นับในโหมด live
+  // จนกว่า backend จะให้เอง — หีบ/ของขวัญการเรียนรู้ backend เพิ่มให้แล้ว ดึง GET /users/me ใหม่ก็เห็น
   const current = await getMe()
-  if (patch.waterDrops !== undefined) setLocalExtras(current.id, { waterDrops: patch.waterDrops })
   // รูปโปรไฟล์ที่เลือกจากเครื่องเป็น data URL — backend รับเฉพาะ URL จริง ต้องอัปโหลดขึ้น
   // storage ก่อน (POST /users/me/avatar-upload-url → PUT ไฟล์ไปที่ signedUrl → ใช้ publicUrl)
   const body = toProfilePatchBody(patch)

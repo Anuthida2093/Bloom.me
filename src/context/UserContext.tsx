@@ -15,7 +15,7 @@ import { DECORATION_ITEM_META } from '../config/decorationItems'
 import { queryKeys } from '../services/queryKeys'
 import * as userApi from '../services/api/user.api'
 import * as shopApi from '../services/api/shop.api'
-import { ApiError, getAuthToken } from '../services/http'
+import { ApiError, getAuthToken, isMockMode } from '../services/http'
 import { calculateVisualLevel } from '../utils/progression'
 import { markNewWaterDrop } from '../utils/waterPrompt'
 
@@ -272,7 +272,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = useCallback((patch: Partial<UserData>) => {
     // ได้หยดน้ำเพิ่มจากเควส → ธง one-shot ให้หน้า Home เล่นบัวรดน้ำครั้งเดียว (utils/waterPrompt.ts)
-    if (patch.waterDrops !== undefined && patch.waterDrops > (userData.waterDrops ?? 0)) markNewWaterDrop(userData.id)
+    // [ค่าตัดสิน C] โหมด live หยดน้ำยึด backend — ค่าที่หน้าเว็บส่งมาไม่ถูกบันทึก จึงไม่เล่นแอนิเมชัน "ได้หยดน้ำ"
+    if (isMockMode() && patch.waterDrops !== undefined && patch.waterDrops > (userData.waterDrops ?? 0)) markNewWaterDrop(userData.id)
     updateProfileMutation.mutate(patch)
   }, [updateProfileMutation, userData.waterDrops, userData.id])
 
