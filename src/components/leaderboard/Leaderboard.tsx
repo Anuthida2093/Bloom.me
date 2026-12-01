@@ -10,6 +10,7 @@ import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets';
 import './leaderboardRow.css';
 import PageTour from '../tour/PageTour'
 import { useLanguage } from '../../context/LanguageContext'
+import { displayRank } from '../../utils/leaderboardRank'
 
 const C_1 = '#FFF9C4'
 const C_2 = '#FFF0A0'
@@ -235,7 +236,7 @@ export default function Leaderboard({ onClose = () => {}, myMbti = 'INFP', myNam
                 >
                   {i < 3
                     ? <img src={RANK_ICONS[i]} alt={MEDALS[i]} className="icon-img--lg" style={{ objectFit: 'contain' }} />
-                    : `#${i + 1}`}
+                    : `#${displayRank(player, i, sorted.length)}`}
                 </div>
 
                 <UserAvatar avatarUrl={player.avatarUrl} size={36} fallback={<MiniTree theme={ptheme} size={36} />} />

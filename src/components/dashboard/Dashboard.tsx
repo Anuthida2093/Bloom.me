@@ -846,6 +846,7 @@ export default function Dashboard() {
             myEmotionStack={userData.emotionStack}
             onMyRankChange={handleMyRankChange}
             onPlayerClick={setViewingPlayer}
+            myId={userData.id}
           />
         </div>
       )}

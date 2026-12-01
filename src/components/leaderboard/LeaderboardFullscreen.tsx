@@ -9,6 +9,7 @@ import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets'
 import { useEscapeKey } from '../../hooks/useEscapeKey'
 import { useLockBodyScroll } from '../../hooks/useLockBodyScroll'
 import { useLanguage } from '../../context/LanguageContext'
+import { myRankFrom } from '../../utils/leaderboardRank'
 import './LeaderboardFullscreen.css'
 
 /*============================================================================*\
@@ -24,22 +25,28 @@ const RANK_ICONS = [BADGE_ICONS.rank1, BADGE_ICONS.rank2, BADGE_ICONS.rank3]
 interface LeaderboardFullscreenProps {
   initialCategory: RankCategory
   me: LeaderboardPlayer
+  /** id จริงของผู้ใช้ — ตัดแถวของเราที่ backend ส่งมาออก (มีแถว "me" แยกอยู่แล้ว) */
+  myId?: string
   onClose: () => void
   onPlayerClick: (player: LeaderboardPlayer) => void
 }
 
-export default function LeaderboardFullscreen({ initialCategory, me, onClose, onPlayerClick }: LeaderboardFullscreenProps) {
+export default function LeaderboardFullscreen({ initialCategory, me, myId, onClose, onPlayerClick }: LeaderboardFullscreenProps) {
   const { t } = useLanguage()
   const [cat, setCat] = useState<RankCategory>(initialCategory)
   const players = useLeaderboard(cat)
   useEscapeKey(onClose)
   useLockBodyScroll()
 
-  const rows = [...players.filter((p) => p.id !== ME_ID), { ...me, id: ME_ID }].sort((a, b) => {
+  // แถวของเราจาก backend (id จริง) ถูกตัดออก — ใช้แถว "me" ที่ใส่เองแทน ไม่งั้นชื่อเราขึ้นสองแถว
+  const rows = [...players.filter((p) => p.id !== ME_ID && p.id !== myId), { ...me, id: ME_ID }].sort((a, b) => {
     const diff = b[cat] - a[cat]
     if (diff !== 0) return diff
     return a.id === ME_ID ? -1 : b.id === ME_ID ? 1 : 0
   })
+
+  // อยู่นอก top 50 → backend ส่งอันดับจริงของเรามา (เช่น 132) แสดงเลขนั้นแทนลำดับในรายการ
+  const myRealRank = myRankFrom(players, myId, me[cat], (p) => p[cat])
 
   // เปิดมา/สลับหมวด → เลื่อนให้แถวของเราอยู่กลางรายการ
   const meRowRef = useRef<HTMLButtonElement | null>(null)
@@ -88,7 +95,7 @@ export default function LeaderboardFullscreen({ initialCategory, me, onClose, on
                   aria-current={isMe ? 'true' : undefined}
                 >
                   <span className="lb-full__rank">
-                    {i < 3 ? <img src={RANK_ICONS[i]} alt={`${i + 1}`} /> : i + 1}
+                    {isMe && myRealRank > rows.length ? myRealRank : i < 3 ? <img src={RANK_ICONS[i]} alt={`${i + 1}`} /> : i + 1}
                   </span>
                   <UserAvatar avatarUrl={p.avatarUrl} size={34} fallback={<MiniTree theme={theme} size={34} />} />
                   <span className="lb-full__who">
