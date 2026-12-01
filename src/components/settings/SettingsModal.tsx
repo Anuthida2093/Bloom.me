@@ -94,7 +94,8 @@ export default function SettingsModal({
       await onDeleteAccount(deletePassword)
       navigate('/', { replace: true })
     } catch (error) {
-      setAlertMessage(error instanceof ApiError && error.status === 401 ? t('settings.wrongPassword') : t('settings.deleteFailed'))
+      // backend ตอบ 400 INVALID_CURRENT_PASSWORD เมื่อรหัสผ่านผิด (ไม่ใช่ 401 ที่แปลว่าเซสชันหมดอายุ)
+      setAlertMessage(error instanceof ApiError && error.code === 'INVALID_CURRENT_PASSWORD' ? t('settings.wrongPassword') : t('settings.deleteFailed'))
       setDeletePassword('')
       setIsDeletingAccount(false)
       setDeleteStep(0)

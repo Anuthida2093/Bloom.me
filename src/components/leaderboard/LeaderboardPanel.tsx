@@ -8,6 +8,7 @@ import { BADGE_ICONS, RANK_CATEGORY_ICONS } from '../../config/iconAssets';
 import './leaderboardRow.css';
 import LeaderboardFullscreen from './LeaderboardFullscreen';
 import { useLanguage } from '../../context/LanguageContext';
+import { displayRank, myRankFrom } from '../../utils/leaderboardRank';
 
 const C_3 = 'rgba(244,196,48,.12)'
 const C_4 = 'rgba(180,180,180,.1)'
@@ -39,6 +40,8 @@ interface LeaderboardPanelProps {
    *  level คงที่เสมอ (ไม่ใช่ cat ที่ผู้ใช้สลับดูในแผงนี้) เพราะเป็น "อันดับรวม" ที่ควรวัดจาก
    *  เกณฑ์เดียวกันตลอด ไม่งั้นสลับแท็บไปมาจะเห็น popup ผิดๆ ทั้งที่อันดับรวมไม่ได้เปลี่ยน */
   onMyRankChange?: (rank: number) => void
+  /** id ของผู้ใช้เอง — จับแถวของเราในรายการจาก backend (อันดับจริงนอก top 50 / ไม่ให้ซ้ำในหน้าเต็มจอ) */
+  myId?: string
 }
 
 export default function LeaderboardPanel({
@@ -53,6 +56,7 @@ export default function LeaderboardPanel({
   myHealthStack = 0,
   myEmotionStack = 0,
   onMyRankChange,
+  myId,
 }: LeaderboardPanelProps) {
   const [cat, setCat] = useState<RankCategory>('level');
   const { t } = useLanguage();
@@ -78,7 +82,7 @@ export default function LeaderboardPanel({
     emotionStack: myEmotionStack,
   };
   const computeMyRank = (category: RankCategory) =>
-    (category === cat ? players : overallPlayers).filter((p) => p[category] > myStatsByCategory[category]).length + 1;
+    myRankFrom(category === cat ? players : overallPlayers, myId, myStatsByCategory[category], (p) => p[category]);
 
   const myRankForCurrentCat = computeMyRank(cat);
   const myRankOverall = computeMyRank('level');
@@ -170,7 +174,7 @@ export default function LeaderboardPanel({
                   <span style={{ fontSize: 12, fontWeight: 700, width: 20, textAlign: 'center', flexShrink: 0, color: 'var(--text-sub)' }}>
                     {i < 3
                       ? <img src={RANK_ICONS[i]} alt={MEDALS[i]} style={{ width: 20, height: 20, objectFit: 'contain', display: 'block' }} />
-                      : `${i + 1}`}
+                      : `${displayRank(p, i, sorted.length)}`}
                   </span>
 
                   <UserAvatar avatarUrl={p.avatarUrl} size={28} fallback={<MiniTree theme={pt} size={28} />} />
@@ -246,6 +250,7 @@ export default function LeaderboardPanel({
       {fullOpen && (
         <LeaderboardFullscreen
           initialCategory={cat}
+          myId={myId}
           me={{
             id: '__me__',
             username: myName || t('lb.you'),

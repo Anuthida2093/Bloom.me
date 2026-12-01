@@ -13,7 +13,7 @@ import { useProgression } from '../../hooks/useProgression'
 import { exchangeItem } from '../../services/api/progression.api'
 import { ApiError } from '../../services/http'
 import { queryKeys } from '../../services/queryKeys'
-import { getShopItems, INSUFFICIENT_COINS_MESSAGE } from '../../services/api/shop.api'
+import { getShopItems, INSUFFICIENT_COINS_MESSAGE, missingCardsFrom } from '../../services/api/shop.api'
 import { MOCK_SHOP_ITEMS, type MockShopItem } from '../../services/mock/mockData'
 import PageTour from '../tour/PageTour'
 
@@ -101,7 +101,7 @@ export default function ShopSection({ coins = 0, inventoryData = [], onBuy = () 
       return { error: null }
     } catch (error) {
       if (error instanceof ApiError && error.code === 'INSUFFICIENT_CARDS') {
-        const missing = (error.detail as { error?: { missing?: number } } | undefined)?.error?.missing
+        const missing = missingCardsFrom(error)
         return { error: null, missing: missing ?? EXCHANGE_REQUIREMENTS[item.id]?.tokens ?? 1 }
       }
       if (error instanceof ApiError && error.code === 'INSUFFICIENT_COINS') {

@@ -1,12 +1,11 @@
-import { http, isMockMode, mockDelay } from '../http'
+import { http, isMockMode, mockDelay, ApiError } from '../http'
 import { getDb, updateDb } from '../mock/mockDb'
 import { endOfTripDay, resolveJourneyStatus, calcMapTotalStepsTarget } from '../../config/journeyRules'
 import type { JourneyRecord } from '../../types.journey'
 import { getCachedMe } from './user.api'
 import { appStorage } from '../../utils/testerSession'
 
-/** true = เก็บทริปในเครื่อง (mockDb) แม้อยู่โหมด live — ใช้ได้ถ้าต้องต่อ backend รุ่นที่ยังไม่มี
- *  /api/journeys (backend branch feature/frontend-contract เพิ่มให้แล้ว จึงตั้งเป็น false) */
+/** true = เก็บทริปในเครื่อง (mockDb) แม้อยู่โหมด live — backend มี /api/journeys แล้ว จึงตั้งเป็น false */
 const JOURNEY_LOCAL_ONLY: boolean = false
 
 /** โหมด live: สถานะคำนวณจากสูตรก้าวตาม BMI ของหน้าเว็บ (journeyRules.ts) — ถ้าจบแล้วแจ้ง backend
@@ -82,8 +81,14 @@ export async function getActiveJourney(): Promise<JourneyRecord | null> {
     }
     return refreshed
   }
-  const journey = await http.get<JourneyRecord | null>('/journeys/active')
+  // includeEnded=true: ถ้าคำขอนี้เป็นตัวที่ทำให้ทริปจบ (หมดเวลา/เดินครบตอนปิดแอป) backend คืนทริปที่จบ
+  // แทน null (ครั้งเดียว) — เดิมได้ null แล้วหน้าสรุป/รางวัลหายเงียบ จำไว้รอผู้เล่นกดรับ
+  const journey = await http.get<JourneyRecord | null>('/journeys/active?includeEnded=true')
   if (!journey) return null
+  if (journey.status !== 'IN_PROGRESS') {
+    rememberPendingClaim(journey)
+    return journey
+  }
   const refreshed = refreshStatus(journey, await liveBmi())
   if (refreshed.status === journey.status) return journey
   // หมดเวลา/เดินถึงแล้วระหว่างที่ไม่ได้เปิดแอป — บันทึกสถานะจบให้ backend แล้วรอให้ผู้เล่นกดรับรางวัล
@@ -92,8 +97,10 @@ export async function getActiveJourney(): Promise<JourneyRecord | null> {
   return ended
 }
 
-/** ยกเลิกทริปที่เดินอยู่ (ปุ่ม "เปลี่ยนจุดหมาย") — เดิมแค่ล้าง state หน้าเว็บ ทริปฝั่ง backend ยัง
- *  IN_PROGRESS อยู่ ทำให้ POST /journeys ถัดไปโดน 409 JOURNEY_IN_PROGRESS ปิดเป็น TIME_UP โดยไม่ให้รางวัล */
+/** ยกเลิกทริปที่เดินอยู่ (ปุ่ม "เปลี่ยนจุดหมาย") — backend ปิดทริปเป็น TIME_UP (ไม่ให้รางวัล)
+ *  ผ่าน POST /journeys/:id/abandon แล้วเริ่มทริปใหม่ได้ทันที (เดิมยิง PATCH steps ซึ่ง backend
+ *  ไม่เชื่อ status จาก client ทริปจึงค้าง IN_PROGRESS และ POST /journeys โดน 409 จนเที่ยงคืน)
+ *  409 JOURNEY_ALREADY_ENDED = ทริปจบไปแล้ว ถือว่ายกเลิกสำเร็จ */
 export async function abandonJourney(journeyId: string): Promise<void> {
   clearPendingJourneyClaim()
   if (JOURNEY_LOCAL_ONLY || isMockMode()) {
@@ -103,7 +110,12 @@ export async function abandonJourney(journeyId: string): Promise<void> {
     })
     return
   }
-  await http.patch<JourneyRecord>(`/journeys/${journeyId}/steps`, { steps: 0, status: 'TIME_UP' })
+  try {
+    await http.post<JourneyRecord>(`/journeys/${journeyId}/abandon`)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'JOURNEY_ALREADY_ENDED') return
+    throw error
+  }
 }
 
 export async function startJourney(destinationMapId: string): Promise<JourneyRecord> {
@@ -114,10 +126,8 @@ export async function startJourney(destinationMapId: string): Promise<JourneyRec
     })
     return db.activeJourney as JourneyRecord
   }
-  // [backend ต้องปรับ] deadline ของทริปรายวัน = สิ้นวัน (ดู docs/PROGRESSION_API.md)
-  return http.post<JourneyRecord>('/journeys', {
-    destinationMapId, routeMapIds: [destinationMapId], deadlineAt: endOfTripDay().toISOString(),
-  })
+  // backend ตั้ง deadline = 23:59:59.999 เวลาไทยของวันที่เริ่มเอง (ไม่รับ deadlineAt จาก client จึงไม่ส่ง)
+  return http.post<JourneyRecord>('/journeys', { destinationMapId, routeMapIds: [destinationMapId] })
 }
 
 export async function addSteps(journeyId: string, steps: number): Promise<JourneyRecord> {

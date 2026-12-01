@@ -72,7 +72,7 @@ export async function getFollowing(): Promise<string[]> {
 
 /** [เพิ่มตามที่ระบุ] คนที่ติดตามเรา — ใช้เช็ค "เพื่อน" = ติดตามกันทั้งสองฝ่าย (ติดตามแล้วแต่เขายังไม่ติดตามกลับ = "กำลังติดตาม")
  *  โหมด mock: ผู้เล่นที่เคย "เริ่มติดตามคุณ" ในหน้ากิจกรรม (NEW_FOLLOWER) คือคนที่ติดตามเราอยู่
- *  โหมด live: GET /social/followers — ถ้า backend ยังไม่มี endpoint นี้ ถือว่ายังไม่มีใครติดตาม (ไม่ทำให้หน้าพัง) */
+ *  โหมด live: GET /social/followers (backend มีแล้ว) — ถ้าเรียกไม่สำเร็จ ถือว่ายังไม่มีใครติดตาม (ไม่ทำให้หน้าพัง) */
 export async function getFollowers(): Promise<string[]> {
   if (isMockMode()) {
     await mockDelay(100)

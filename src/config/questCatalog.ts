@@ -70,6 +70,10 @@ export interface QuestDef {
    *  ทุกครั้งที่เล่นสำเร็จได้รางวัลเต็มเท่ากันหมด ไม่ลดหลั่น — ดู quest.api.ts (completeQuest)
    *  สำหรับการนับจำนวนครั้ง "วันนี้" จาก completedAt จริง */
   maxPerDay?: number
+  /** [ค่าตัดสิน A ใน AUDIT_REPORT.md] เควสเสริมที่ไม่ใช่ daily แต่ทำได้ "วันละครั้ง" ตามเวลาไทย —
+   *  ตรงกับ backend (isDaily false + maxPerDay 1 + logDate วันนี้) เดิมหน้าเว็บถือว่า "ทำครั้งเดียวตลอดชาติ"
+   *  จึงทำซ้ำวันถัดไปไม่ได้ และ badge gratitude-aura (ทำติดกัน 14 วัน) ไม่มีทางได้ */
+  oncePerDay?: boolean
   /** [เพิ่มรอบนี้ — ตามที่ระบุ] ธงชัดเจนแยกจาก maxPerDay ล้วนๆ ว่าเควสนี้ "เล่นซ้ำได้ในวันเดียว"
    *  (ต่างจาก isDaily ซึ่งมีเควสเกือบทุกตัวติดไว้อยู่แล้ว แปลว่าแค่ "รีเซ็ตทุกวัน" ไม่ใช่ "เล่นได้
    *  หลายครั้งในวันเดียว") ปัจจุบันตรงกับเควสที่มี maxPerDay ทุกตัว (ตอนนี้มีแค่ phys-hydration-drop)
@@ -103,7 +107,7 @@ export const KNOWLEDGE_DAILY: QuestDef[] = [
     desc: 'ตั้งเป้าหมายการเรียนรู้ที่ท้าทายและเฉพาะเจาะจงก่อนเริ่มต้น',
     howTo: 'ก่อนเริ่มทำงานหรือเรียน ตั้งเป้าหมายเฉพาะเจาะจงว่าวันนี้จะเก่งขึ้นเรื่องอะไร ต้องมีความท้าทาย ไม่ใช่แค่ทำสิ่งที่ทำได้ดีอยู่แล้วเพื่อความเพลิดเพลิน',
     theory: 'Deliberate Practice (Ericsson et al., 1993)',
-    category: 'KNOWLEDGE', controlType: 'GOAL_INPUT', coinReward: 30, expReward: 20, isDaily: true,
+    category: 'KNOWLEDGE', controlType: 'GOAL_INPUT', coinReward: 5, expReward: 10, isDaily: true,
     gameKey: 'active-focus', energyLevel: 'LOW',
   },
   {
@@ -113,7 +117,7 @@ export const KNOWLEDGE_DAILY: QuestDef[] = [
     theory: '90/20 Rule · Ultradian Rhythms (Psomas, 2021)',
     // [แก้ตามที่ระบุ — Focus Mode] 1 รอบ (90+15) = ทำสำเร็จ 1 ครั้ง วันละไม่เกิน 3 ครั้ง — backend รองรับ
     // Quest.maxPerDay + QuestLog.sequenceInDay อยู่แล้ว (seed ต้องตั้ง maxPerDay: 3 ให้ deep-root — ดู docs/PROGRESSION_API.md)
-    category: 'KNOWLEDGE', controlType: 'TIMER', coinReward: 50, expReward: 40, isDaily: true, maxPerDay: 3,
+    category: 'KNOWLEDGE', controlType: 'TIMER', coinReward: 15, expReward: 30, isDaily: true, maxPerDay: 3,
     gameKey: 'deep-root', energyLevel: 'HIGH', requiresQuestIds: ['know-active-focus'],
   },
   {
@@ -121,7 +125,7 @@ export const KNOWLEDGE_DAILY: QuestDef[] = [
     desc: 'อัดเสียงอธิบายสิ่งที่เรียนรู้ด้วยคำพูดของคุณเอง ห้ามดูโน้ต',
     howTo: 'หลังเรียนจบ พักจอ 5 นาที แล้วกดปุ่มไมโครโฟนพูดอธิบายทุกสิ่งที่จำได้ออกมาดังๆ ห้ามเปิดดูเนื้อหา ระบบจะแปลงเป็นข้อความให้เช็กว่าลืมประเด็นไหนไปบ้าง',
     theory: 'Testing Effect (Roediger & Karpicke, 2006) · Production Effect (MacLeod, 2010)',
-    category: 'KNOWLEDGE', controlType: 'MIC', coinReward: 40, expReward: 35, isDaily: true,
+    category: 'KNOWLEDGE', controlType: 'MIC', coinReward: 10, expReward: 20, isDaily: true,
     gameKey: 'brain-dump', energyLevel: 'HIGH', requiresQuestIds: ['know-deep-root'],
   },
   {
@@ -129,7 +133,7 @@ export const KNOWLEDGE_DAILY: QuestDef[] = [
     desc: 'สลับสับเปลี่ยนหัวข้อการเรียนเมื่อเรียนต่อเนื่องเกิน 2 ชั่วโมง',
     howTo: 'ถ้ามีเวลาเรียน 2 ชั่วโมงขึ้นไป ให้สลับหมวดหมู่วิชาเรียน เช่น ชั่วโมงแรกเรียนภาษา ชั่วโมงที่สองสลับไปแก้โจทย์คณิตศาสตร์',
     theory: 'Interleaved Practice (Rohrer, 2012)',
-    category: 'KNOWLEDGE', controlType: 'TOGGLE_TOPICS', coinReward: 35, expReward: 25, isDaily: true,
+    category: 'KNOWLEDGE', controlType: 'TOGGLE_TOPICS', coinReward: 8, expReward: 15, isDaily: true,
     gameKey: 'cross-pollination', energyLevel: 'HIGH', requiresQuestIds: ['know-brain-dump'],
   },
   {
@@ -139,7 +143,7 @@ export const KNOWLEDGE_DAILY: QuestDef[] = [
     theory: 'Deliberate Practice · Ultradian Rhythms · Growth Mindset',
     // [แก้บั๊ก] เดิม isLocked + unlockAfterQuestCount: 2 = ทำด่านไหนก็ได้ 2 ด่านแล้วด่านสุดท้ายปลดล็อกเลย
     // (ข้ามด่าน 3-4 ได้) ตอนนี้ต้องผ่านด่านก่อนหน้า (ผสมเกสรข้ามศาสตร์) ตามลำดับเหมือนด่านอื่น
-    category: 'KNOWLEDGE', controlType: 'PROGRESS_BAR', coinReward: 60, expReward: 50, isDaily: true,
+    category: 'KNOWLEDGE', controlType: 'PROGRESS_BAR', coinReward: 10, expReward: 15, isDaily: true,
     requiresQuestIds: ['know-cross-pollination'], gameKey: 'daily-checkin', energyLevel: 'LOW',
   },
 ]
@@ -161,7 +165,7 @@ export const KNOWLEDGE_SIDE: QuestDef[] = [
     howTo: 'เลือกวันในอนาคต (1-30 วันข้างหน้า) ที่อยากกลับมาทบทวนเป้าหมาย/สิ่งที่ตั้งใจไว้วันนี้อีกครั้ง ยิ่งเว้นระยะห่างพอดีกับจังหวะที่สมองกำลังจะลืม ยิ่งจำได้แม่นยำและนานขึ้น',
     theory: 'Spacing Effect (Cepeda et al., 2008)',
     // isDaily: ตั้งแคปซูลใหม่ได้วันละครั้ง (หลังเทกระเป๋าความจำของวันนั้น) — เดิม false = ทำได้ครั้งเดียวตลอดชาติ
-    category: 'KNOWLEDGE', controlType: 'CALENDAR', coinReward: 40, expReward: 30, isDaily: true,
+    category: 'KNOWLEDGE', controlType: 'CALENDAR', coinReward: 8, expReward: 15, isDaily: true,
     gameKey: 'content-review', energyLevel: 'LOW', requiresQuestIds: ['know-brain-dump'],
   },
   {
@@ -221,7 +225,7 @@ export const PHYSICAL_DAILY: QuestDef[] = [
     // [แก้รอบนี้ — ข้อ D7] เปลี่ยนจากจับเวลา → ถ่ายรูปยืนยัน (เหมือน phys-hydration-drop)
     howTo: 'ออกไปรับแสงแดดอ่อนๆ หรือยืนใกล้หน้าต่างที่แดดส่องถึงในช่วงเช้า ก่อนเริ่มเรียนหรือทำงาน แล้วถ่ายรูปยืนยันว่าออกไปรับแดดจริง',
     theory: 'Circadian Rhythm แสงเช้ากระตุ้น Serotonin และรีเซ็ตนาฬิกาชีวภาพ',
-    category: 'HEALTH', controlType: 'PHOTO', coinReward: 35, expReward: 25, isDaily: true,
+    category: 'HEALTH', controlType: 'PHOTO', coinReward: 5, expReward: 10, isDaily: true,
     gameKey: 'photosynthesis', energyLevel: 'LOW',
     // จำนวนรูปที่ส่งเป็นหลักฐาน (payload.photoPaths ตอนโหมด live — ดู quest.api.ts requiredPhotoCount)
     config: { requiresPhotos: 1 },
@@ -231,7 +235,7 @@ export const PHYSICAL_DAILY: QuestDef[] = [
     desc: 'ละสายตาจากจอไปมองไกล 20 ฟุต เป็นเวลาอย่างน้อย 20 วินาที',
     howTo: 'หลังจ้องจอเป็นเวลานาน ละสายตาไปมองสิ่งที่อยู่ไกล 20 ฟุต อย่างน้อย 20 วินาที (กฎ 20-20-20)',
     theory: 'The 20-20-20 Rule (American Optometric Association)',
-    category: 'HEALTH', controlType: 'BELL', coinReward: 20, expReward: 15, isDaily: true,
+    category: 'HEALTH', controlType: 'BELL', coinReward: 3, expReward: 5, isDaily: true,
     gameKey: 'green-vision', energyLevel: 'LOW',
   },
   {
@@ -244,7 +248,7 @@ export const PHYSICAL_DAILY: QuestDef[] = [
     desc: 'ถ่ายรูปแก้วน้ำเต็ม แล้วถ่ายอีกครั้งตอนดื่มหมดแก้ว เพื่อยืนยันว่าดื่มน้ำจริง',
     howTo: 'ถ่ายรูปแก้วน้ำตอนเต็มแก้ว 1 รูป ดื่มให้หมด แล้วถ่ายรูปแก้วเปล่าอีก 1 รูปเพื่อยืนยัน เล่นซ้ำได้สูงสุด 10 ครั้ง/วัน ได้รางวัลเท่ากันทุกครั้ง',
     theory: 'Hydration & Cognitive Performance ขาดน้ำ 1-2% สมาธิและความจำลดลงชัดเจน',
-    category: 'HEALTH', controlType: 'PHOTO', coinReward: 25, expReward: 20, isDaily: true,
+    category: 'HEALTH', controlType: 'PHOTO', coinReward: 3, expReward: 5, isDaily: true,
     gameKey: 'pure-water', energyLevel: 'LOW', maxPerDay: 10, isRepeatable: true,
     // รูปแก้วเต็ม + รูปแก้วเปล่า (payload.photoPaths ตอนโหมด live — ดู quest.api.ts requiredPhotoCount)
     config: { requiresPhotos: 2 },
@@ -298,7 +302,7 @@ export const PHYSICAL_SIDE: QuestDef[] = [
     desc: 'เปิดคลิปวิวธรรมชาติพร้อมเสียงเพราะๆ กล่อมนอน อย่างต่ำ 30 นาที',
     howTo: 'ถึงเวลานอนแล้ว เลือกวิวที่ชอบ เลือกเสียงกล่อมนอน และระยะเวลา (อย่างต่ำ 30 นาที) จากนั้นวางจอแล้วหลับตาฟัง เมื่อครบเวลาภารกิจจะสำเร็จเองและหน้าจอจะปิดให้อัตโนมัติ',
     theory: 'Blue Light & Melatonin Suppression · Sleep Soundscapes',
-    category: 'HEALTH', controlType: 'BELL', coinReward: 30, expReward: 20, isDaily: false,
+    category: 'HEALTH', controlType: 'BELL', coinReward: 30, expReward: 20, isDaily: false, oncePerDay: true,
     gameKey: 'soil-restoration', energyLevel: 'LOW',
   },
 ]
@@ -310,7 +314,7 @@ export const MENTAL_DAILY: QuestDef[] = [
     desc: 'สุ่มเปิดไพ่รับคำคมให้กำลังใจ พร้อมทำกิจกรรมสั้นๆ 2 นาที',
     howTo: 'สุ่มเปิดไพ่เพื่อรับคำคมให้กำลังใจ จากนั้นทำกิจกรรมสั้นๆ ตามไพ่ที่สุ่มได้ให้ครบ 2 นาที',
     theory: 'Behavioral Activation (Jacobson) & Positive Affirmation',
-    category: 'EMOTION', controlType: 'ACTION_BUTTON', coinReward: 25, expReward: 20, isDaily: true,
+    category: 'EMOTION', controlType: 'ACTION_BUTTON', coinReward: 5, expReward: 10, isDaily: true,
     energyLevel: 'LOW',
   },
   {
@@ -318,7 +322,7 @@ export const MENTAL_DAILY: QuestDef[] = [
     desc: 'พิมพ์ระบายความคิดลบลงบนก้อนหิน แล้วสไลด์ปัดทิ้งเข้ากองไฟ',
     howTo: 'พิมพ์ความคิดลบที่รบกวนใจลงบนก้อนหินในจอ แล้วสไลด์ปัดก้อนหินทิ้งลงกองไฟเพื่อปลดปล่อยความคิดนั้น',
     theory: 'CBT (Aaron T. Beck) & Externalization (Narrative Therapy)',
-    category: 'EMOTION', controlType: 'SWIPE_DISCARD', coinReward: 30, expReward: 25, isDaily: true,
+    category: 'EMOTION', controlType: 'SWIPE_DISCARD', coinReward: 5, expReward: 10, isDaily: true,
     energyLevel: 'LOW', isCalming: true,
   },
   {
@@ -326,7 +330,7 @@ export const MENTAL_DAILY: QuestDef[] = [
     desc: 'หายใจตามวงกลมเวทมนตร์จังหวะ 4-7-8 เป็นเวลา 2 นาที',
     howTo: 'เมื่อต้องการความสงบ หน้าจอจะตัดเข้าสู่กราฟิกวงกลมขยายเข้า-ออก (หรือภาพลมพัดใบไม้) ให้หายใจตามจังหวะ 4-7-8 เข้า 4 วิ กลั้น 7 วิ ผ่อนออก 8 วิ ต่อเนื่อง 2 นาที',
     theory: 'Mindfulness-Based Stress Reduction (Jon Kabat-Zinn, UMass)',
-    category: 'EMOTION', controlType: 'BREATHING', coinReward: 30, expReward: 25, isDaily: true,
+    category: 'EMOTION', controlType: 'BREATHING', coinReward: 5, expReward: 10, isDaily: true,
     energyLevel: 'LOW', isCalming: true,
   },
 ]
@@ -337,7 +341,7 @@ export const MENTAL_SIDE: QuestDef[] = [
     desc: 'เขียนระบายความรู้สึก แล้วให้ AI ช่วยปรับมุมมองให้เป็นกลางขึ้น',
     howTo: 'บันทึกเรื่องราวของคุณในแบบของคุณเอง ทั้งวันที่สดใสและวันที่หม่นหมอง ความสุขและความทุกข์ ทุกเรื่องราวที่คุณเลือกแบ่งปันล้วนมีพลัง ค่อยๆ เรียบเรียงความรู้สึกให้กลายเป็นถ้อยคำ แล้วปล่อยให้หน้ากระดาษโอบรับมันไว้ ถ้ามีความคิดที่หนักใจ AI จะช่วยชวนมองมุมใหม่ให้ใจเบาลง',
     theory: 'Expressive Writing Therapy (Pennebaker) & Cognitive Restructuring',
-    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 40, expReward: 35, isDaily: false,
+    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 5, expReward: 10, isDaily: false, oncePerDay: true,
     energyLevel: 'LOW', isCalming: true,
   },
   {
@@ -345,7 +349,7 @@ export const MENTAL_SIDE: QuestDef[] = [
     desc: 'พิมพ์ขอบคุณสิ่งดีๆ 1 เรื่องก่อนนอน ติดต่อกัน 14 วัน ปลดล็อกออร่าต้นไม้',
     howTo: 'วันนี้คุณอยากขอบคุณใคร? อาจเป็นสิ่งดีๆ ที่คุณได้ลงมือทำ หรือใครสักคนที่มอบความใจดีให้คุณ ลองบอกว่าสิ่งนั้นมีความหมายกับหัวใจคุณอย่างไร แล้วเรียบเรียงเป็นถ้อยคำขอบคุณจากใจ ทำต่อเนื่องครบ 14 วันเพื่อปลดล็อกออร่าเรืองแสงรอบต้นไม้',
     theory: 'Positive Psychology (Seligman) สร้าง Positive Bias และ Resilience',
-    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 35, expReward: 30, isDaily: false,
+    category: 'EMOTION', controlType: 'GOAL_INPUT', coinReward: 5, expReward: 10, isDaily: false, oncePerDay: true,
     energyLevel: 'LOW', isCalming: true,
   },
   // [ลบ 'ment-sunlit-root'] ซ้ำกับ 'phys-photosynthesis' ในหมวดสุขภาพกายด้านบน (ดู comment

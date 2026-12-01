@@ -48,8 +48,74 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     responder = () => ({ data: [{ id: 'l1', status: 'COMPLETED', userId: 'u1', questId: 'q1', quest: { code: 'deep-root' }, logDate: '2026-09-27', completedAt: 'x' }], pagination: {} })
     const quest = await import('../quest.api')
     const logs = await quest.getQuestLogs()
-    expect(calls[0].url).toBe('/api/quests/logs/me?pageSize=100')
+    expect(calls[0].url).toBe('/api/quests/logs/me?page=1&pageSize=100')
+    expect(calls).toHaveLength(1) // หน้าเดียวพอ (ได้น้อยกว่า 100 รายการ)
     expect(logs[0].quest?.code).toBe('deep-root')
+  })
+
+  it('ประวัติเควส: ดึงหลายหน้าจนครอบคลุม 60 วันล่าสุด แล้วหยุด (audit #12)', async () => {
+    const DAY = 864e5
+    // หน้า 1 = 100 รายการล่าสุด (วันนี้), หน้า 2 = 100 รายการ เก่าสุด 30 วันก่อน, หน้า 3 = เก่าสุด 90 วันก่อน → หยุด
+    const pageOf = (page: number, oldestDaysAgo: number) => Array.from({ length: 100 }, (_, i) => ({
+      id: `l${page}-${i}`, status: 'COMPLETED', userId: 'u1', questId: 'q', quest: { code: 'deep-root' }, logDate: null,
+      completedAt: 'x', createdAt: new Date(Date.now() - (i === 99 ? oldestDaysAgo : 0) * DAY).toISOString(),
+    }))
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      const oldest = [0, 0, 30, 90, 120][page]
+      return { data: pageOf(page, oldest), pagination: { page, pageSize: 100, total: 1000, totalPages: 10 } }
+    }
+    const quest = await import('../quest.api')
+    const logs = await quest.getQuestLogs()
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/quests/logs/me?page=1&pageSize=100',
+      '/api/quests/logs/me?page=2&pageSize=100',
+      '/api/quests/logs/me?page=3&pageSize=100',
+    ])
+    expect(logs).toHaveLength(300)
+  })
+
+  it('ประวัติเควส: ไม่ยิงเกินเพดานหน้า แม้ทุกหน้ายังใหม่กว่า 60 วัน', async () => {
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      return {
+        data: Array.from({ length: 100 }, (_, i) => ({ id: `l${page}-${i}`, status: 'COMPLETED', userId: 'u1', questId: 'q', createdAt: new Date().toISOString() })),
+        pagination: { page, pageSize: 100, total: 100_000, totalPages: 1000 },
+      }
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const quest = await import('../quest.api')
+    await quest.getQuestLogs()
+    expect(calls).toHaveLength(quest.QUEST_LOG_MAX_PAGES)
+    expect(warn).toHaveBeenCalledOnce()
+    warn.mockRestore()
+  })
+
+  it('ประวัติเควส: แถวที่เลื่อนมาซ้ำในหน้าถัดไป (มี log ใหม่ระหว่างโหลด) ถูกนับครั้งเดียว', async () => {
+    const row = (id: string, daysAgo: number) => ({ id, status: 'COMPLETED', userId: 'u1', questId: 'q', createdAt: new Date(Date.now() - daysAgo * 864e5).toISOString() })
+    responder = (c) => {
+      const page = Number(new URL(c.url, 'http://x').searchParams.get('page'))
+      const data = page === 1
+        ? Array.from({ length: 100 }, (_, i) => row(`a${i}`, 0))
+        : [row('a99', 0), ...Array.from({ length: 50 }, (_, i) => row(`b${i}`, 70))] // a99 เลื่อนมาซ้ำ
+      return { data, pagination: { page, pageSize: 100, total: 151, totalPages: 2 } }
+    }
+    const quest = await import('../quest.api')
+    const logs = await quest.getQuestLogs()
+    expect(logs).toHaveLength(150)
+    expect(new Set(logs.map((l) => l.id)).size).toBe(150)
+  })
+
+  it('ร้านค้า: แสดงเฉพาะไอเทมที่ backend ส่งมา (เปิดขาย) ใช้ราคาจาก backend (audit #16)', async () => {
+    const { MOCK_SHOP_ITEMS } = await import('../../mock/mockData')
+    const [first, second] = MOCK_SHOP_ITEMS.statues
+    responder = () => [{ code: first.id, price: 7, isActive: true }] // second ปิดขายแล้ว → ไม่อยู่ในรายการ
+    const shop = await import('../shop.api')
+    const catalog = await shop.getShopItems()
+    expect(catalog.statues.map((i) => i.id)).toEqual([first.id])
+    expect(catalog.statues[0].price).toBe(7)
+    expect(catalog.statues.some((i) => i.id === second.id)).toBe(false)
+    expect(catalog.hangings).toEqual([])
   })
 
   it('ร้านค้า: ซื้อ POST /shop/:id/purchase, สวม PATCH /shop/inventory/:userItemId/equip {isEquipped}', async () => {
@@ -72,10 +138,23 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     expect(inv[0].isEquipped).toBe(true)
   })
 
-  it('โพสต์: คอมเมนต์ส่ง {content}, ไลก์ประกอบจากฟีด, ฟีดแปลง author → authorName', async () => {
+  it('ทริป: เปลี่ยนจุดหมายยิง POST /journeys/:id/abandon และถือว่า 409 JOURNEY_ALREADY_ENDED สำเร็จ', async () => {
+    responder = () => ({ id: 'j1', status: 'TIME_UP' })
+    const journey = await import('../journey.api')
+    await journey.abandonJourney('j1')
+    expect(calls).toEqual([{ method: 'POST', url: '/api/journeys/j1/abandon', body: undefined }])
+
+    responder = () => ({ __status: 409, error: { code: 'JOURNEY_ALREADY_ENDED', message: 'ended' } })
+    await expect(journey.abandonJourney('j1')).resolves.toBeUndefined()
+
+    responder = () => ({ __status: 403, error: { code: 'FORBIDDEN', message: 'no' } })
+    await expect(journey.abandonJourney('j1')).rejects.toBeTruthy()
+  })
+
+  it('โพสต์ (backend รุ่นเก่าไม่มี include=details): ถอยไปดึงคอมเมนต์/ไลก์ทีละโพสต์ ไลก์ดึงแค่รายชื่อคนไลก์', async () => {
     responder = (c) => {
       if (c.url === '/api/users/me') return USER
-      if (c.url === '/api/posts?scope=all') return [{ id: 'p1', userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 3, commentCount: 1, likedByMe: false, createdAt: 'x' }]
+      if (c.url === '/api/posts?scope=all&include=details') return [{ id: 'p1', userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 3, commentCount: 1, likedByMe: false, createdAt: 'x' }]
       if (c.url.endsWith('/like')) return { liked: true, likeCount: 4 }
       if (c.method === 'POST' && c.url.endsWith('/comments')) return { id: 'c2', userId: 'u1', content: 'yo', createdAt: 'x' }
       if (c.url === '/api/posts/p1/comments') return [{ id: 'c1', userId: 'u2', content: 'first', createdAt: 'x', author: { username: 'ploy' } }]
@@ -87,11 +166,43 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     expect(feed[0]).toMatchObject({ authorName: 'ploy', likeCount: 3, likedByMe: false })
     expect(feed[0].comments[0]).toMatchObject({ content: 'first', authorName: 'ploy' })
     expect(feed[0].likedBy).toEqual([{ userId: 'u3', username: 'fah' }])
+    calls = []
     const liked = await post.toggleLikePost('p1')
-    expect(liked).toMatchObject({ likedByMe: true, likeCount: 4 })
+    expect(liked).toEqual({ id: 'p1', likedByMe: true, likeCount: 4, likedBy: [{ userId: 'u3', username: 'fah' }] })
+    // ไม่โหลดฟีดใหม่ทั้งหมด: แค่ POST like + GET likes ของโพสต์นี้
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['POST /api/posts/p1/like', 'GET /api/posts/p1/likes'])
     const commented = await post.addComment({ postId: 'p1', text: 'yo' })
     expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/comments'))?.body).toEqual({ content: 'yo' })
     expect(commented.comments[0]).toMatchObject({ content: 'first' })
+  })
+
+  it('ฟีด: include=details → คำขอเดียวทั้งฟีด ไม่ยิง /comments /likes ทีละโพสต์ (audit #13)', async () => {
+    const row = (id: string) => ({
+      id, userId: 'u2', author: { username: 'ploy' }, content: 'hi', isAnonymous: false, likeCount: 1, commentCount: 1, likedByMe: false, createdAt: 'x',
+      comments: [{ id: `c-${id}`, postId: id, userId: 'u2', content: 'first', createdAt: 'x', author: { username: 'ploy', avatarUrl: null } }],
+      likers: [{ userId: 'u3', username: 'fah', avatarUrl: null }],
+    })
+    responder = (c) => {
+      if (c.url === '/api/users/me') return USER
+      if (c.url === '/api/posts?scope=all&include=details') return [row('p1'), row('p2'), row('p3')]
+      return {}
+    }
+    const post = await import('../post.api')
+    const feed = await post.getFeedPosts()
+    expect(feed).toHaveLength(3)
+    expect(feed[1].comments[0]).toMatchObject({ content: 'first', authorName: 'ploy' })
+    expect(feed[2].likedBy).toEqual([{ userId: 'u3', username: 'fah' }])
+    expect(calls.filter((c) => c.url.includes('/comments') || c.url.includes('/likes'))).toHaveLength(0)
+  })
+
+  it('ไลก์: POST สำเร็จแต่ GET likes ล้ม → ไม่ reject (คืนโดยไม่มี likedBy)', async () => {
+    responder = (c) => {
+      if (c.url.endsWith('/like')) return { liked: true, likeCount: 2 }
+      if (c.url.endsWith('/likes')) return { __status: 500, error: { code: 'X', message: 'boom' } }
+      return {}
+    }
+    const post = await import('../post.api')
+    await expect(post.toggleLikePost('p9')).resolves.toEqual({ id: 'p9', likedByMe: true, likeCount: 2 })
   })
 
   it('โปรไฟล์: PATCH /users/me ส่งเฉพาะคีย์ที่ backend รับ (รวม gender/isProfilePrivate) ไม่ส่ง null', async () => {
@@ -172,10 +283,8 @@ describe('โหมด live ตรงกับสัญญา backend', () => {
     const journey = await import('../journey.api')
     await journey.startJourney('m3')
     const start = calls.find((c) => c.method === 'POST' && c.url === '/api/journeys')
-    const body = start?.body as { destinationMapId: string; routeMapIds: string[]; deadlineAt: string }
-    expect(body.destinationMapId).toBe('m3')
-    expect(body.routeMapIds).toEqual(['m3'])
-    expect(new Date(body.deadlineAt).getHours()).toBe(23)
+    // backend คำนวณ deadline เอง (startJourneySchema ไม่รับ deadlineAt) จึงไม่ส่ง
+    expect(start?.body).toEqual({ destinationMapId: 'm3', routeMapIds: ['m3'] })
     const stepped = await journey.addSteps('j1', 500)
     expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/journeys/j1/steps', body: { steps: 500 } })
     expect(stepped.progressOnCurrentMapSteps).toBe(500)

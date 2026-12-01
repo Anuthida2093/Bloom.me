@@ -8,9 +8,8 @@ import { appStorage } from '../../utils/testerSession'
   ────────────────────────────────────────────────────────────────────────────
   ยึดสัญญาของ backend เป็นหลัก (path/body/ชื่อ field) แล้วแปลงที่ชั้น service จุดเดียว
   คอมโพเนนต์/Context ไม่ต้องรู้ว่าข้อมูลมาจาก mock หรือ backend จริง
-  gender/isProfilePrivate มีคอลัมน์ใน backend แล้ว (migration frontend_contract) — เหลือ
-  waterDrops ที่ยังเก็บในเครื่องแยกตาม user (localExtras) เพราะยังไม่ได้ตัดสินกติกาการได้หยดน้ำ
-  ฝั่งเซิร์ฟเวอร์ (ถ้าให้หน้าเว็บส่งค่ามาเองผู้ใช้จะโกงได้) — ดู docs/DB_CHANGES.md
+  gender/isProfilePrivate/waterDrops มีคอลัมน์ใน backend แล้ว — [ค่าตัดสิน C] หยดน้ำยึดค่าจาก backend
+  เป็นหลัก หน้าเว็บไม่ส่ง/ไม่เก็บค่าหยดน้ำเอง (ถ้าให้หน้าเว็บส่งค่ามาเองผู้ใช้จะโกงได้)
 \*============================================================================*/
 
 /** รายการแบบแบ่งหน้าของ backend: GET /mood/me, /quests/logs/me, /brain-dump/me ฯลฯ */
@@ -27,7 +26,8 @@ export function notSupportedYet(feature: string): never {
   throw new ApiError(501, `${feature} ยังไม่รองรับบนเซิร์ฟเวอร์ รอ backend เพิ่ม endpoint`)
 }
 
-/* ── field ที่ backend ยังไม่มี (waterDrops) + ค่าสำรองของ gender/isProfilePrivate: เก็บในเครื่อง ──
+/* ── ค่าสำรองในเครื่องของ gender/isProfilePrivate (+ waterDrops เฉพาะเมื่อ backend ไม่ส่งมา) ──
+   [ค่าตัดสิน C] waterDrops ยึด backend เป็นหลัก
    ค่าจาก backend ชนะเสมอ ใช้ค่าในเครื่องเฉพาะเมื่อ response ไม่มี field นั้น */
 
 export interface LocalUserExtras {
@@ -72,14 +72,18 @@ export function toUserData(raw: Record<string, unknown>, prev?: UserData): UserD
   const extras = id ? getLocalExtras(id) : null
   const localOnly: Partial<LocalUserExtras> = {}
   if (extras) {
-    localOnly.waterDrops = extras.waterDrops
+    // [ค่าตัดสิน C] หยดน้ำยึด backend (User.waterDrops) — ค่าในเครื่องใช้เฉพาะเมื่อ response ไม่มี field
+    // นี้และไม่มีค่าเดิมในแคช (เดิมทับค่าจาก backend ด้วยค่าในเครื่องเสมอ หยดน้ำจากหีบ/ของขวัญจึงไม่ขึ้น)
+    if (typeof raw.waterDrops !== 'number' && !prev) localOnly.waterDrops = extras.waterDrops
     if (raw.gender == null) localOnly.gender = extras.gender
     if (raw.isProfilePrivate == null) localOnly.isProfilePrivate = extras.isProfilePrivate
   }
   return {
     ...(merged as unknown as UserData),
     id,
-    mbtiType: ((raw.mbtiType ?? base.mbtiType) as MbtiType | null),
+    // null จาก backend = "ยังไม่ได้เลือก MBTI" ต้องคงเป็น null (หน้าเลือก MBTI จึงขึ้น) — เดิมใช้ ??
+    // ทำให้ null กลายเป็นค่าเริ่มต้น INFP แล้วผู้ใช้ใหม่ข้ามหน้าเลือก MBTI ใช้ค่าเดิมเฉพาะเมื่อ response ไม่มี field นี้
+    mbtiType: (('mbtiType' in raw ? raw.mbtiType ?? null : base.mbtiType) as MbtiType | null),
     ...localOnly,
   }
 }

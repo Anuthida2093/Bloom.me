@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isSameBangkokDay } from '../../../../utils/progression'
 import CameraCapture from '../../shared/CameraCapture'
 import type { QuestGameProps } from '../../../../types.mental'
 import { useProgress } from '../../../../context/ProgressContext'
@@ -20,10 +21,8 @@ export default function PureWaterGame({ finish, exit }: QuestGameProps) {
   
   // [แก้ตามที่ระบุ] วงกลมนับจำนวนแก้วที่ดื่มสำเร็จ "วันนี้" จริงจาก questLogs (เดิมค้าง 0 ตลอด)
   const { questLogs } = useProgress()
-  const todayStr = new Date().toDateString()
   const roundsCompleted = questLogs.filter((l) =>
-    l.quest?.code === QUEST_CODE && l.status === 'COMPLETED' &&
-    !!l.completedAt && new Date(l.completedAt).toDateString() === todayStr,
+    l.quest?.code === QUEST_CODE && l.status === 'COMPLETED' && isSameBangkokDay(l.completedAt),
   ).length
   const maxRounds = findQuestByCode(QUEST_CODE)?.maxPerDay ?? 10
 

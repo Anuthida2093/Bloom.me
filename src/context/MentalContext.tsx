@@ -108,7 +108,7 @@ function readFeedbackLogs(key: string | null): QuestFeedbackRecord[] {
 }
 
 export function MentalProvider({ children }: { children: ReactNode }) {
-  const { userData, applyUserPatch, isLoggedIn } = useUser()
+  const { userData, applyUserPatch, mergeUserPatch, isLoggedIn } = useUser()
   const { journalEntries, handleMoodSubmit: recordMoodEntry } = useProgress()
   const { closeModal } = useUI()
 
@@ -142,15 +142,20 @@ export function MentalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoggedIn) return
     let cancelled = false
-    Promise.all([mentalApi.getLatestScreening(), mentalApi.getMyBadgeCodes(), postItApi.getPostIts()])
-      .then(([latest, badges, savedPostIts]) => {
+    // แยกกันโหลด (allSettled) — ตัวใดล้ม (ออฟไลน์/เซิร์ฟเวอร์ล่ม) อีกสองตัวยังได้ข้อมูล ใช้ข้อมูลในเครื่องต่อ
+    // (เดิม Promise.all: ผู้ใช้ที่ไม่เคยทำแบบคัดกรองได้ 404 แล้วโพสอิท/badge หายทั้งชุด)
+    void Promise.allSettled([mentalApi.getLatestScreening(), mentalApi.getMyBadgeCodes(), postItApi.getPostIts()])
+      .then(([latestRes, badgesRes, postItsRes]) => {
         if (cancelled) return
+        const latest = latestRes.status === 'fulfilled' ? latestRes.value : null
         if (latest) setScreeningResults((prev) => (prev.some((r) => r.id === latest.id) ? prev : [...prev, latest]))
-        setServerBadges(badges)
+        if (badgesRes.status === 'fulfilled') setServerBadges(badgesRes.value)
         // โพสอิทที่บันทึกไว้แล้ว (mock: mockDb / live: GET /postit/me) — ติดบนต้นไม้ทันทีหลังรีเฟรช
-        setPostIts((prev) => [...savedPostIts, ...prev.filter((p) => !savedPostIts.some((s) => s.id === p.id))])
+        if (postItsRes.status === 'fulfilled') {
+          const savedPostIts = postItsRes.value
+          setPostIts((prev) => [...savedPostIts, ...prev.filter((p) => !savedPostIts.some((s) => s.id === p.id))])
+        }
       })
-      .catch(() => { /* ออฟไลน์/เซิร์ฟเวอร์ล่ม — ใช้ข้อมูลในเครื่องต่อไป */ })
     return () => { cancelled = true }
   }, [isLoggedIn])
 
@@ -286,7 +291,7 @@ export function MentalProvider({ children }: { children: ReactNode }) {
     // users.currentRiskLevel มีอยู่แล้วใน schema — เขียนกลับเข้า cache ของ UserContext
     // ค่านี้คือหัวใจของระบบตอบสนอง: QuestSection ใช้ล็อกเควสพลังงานสูง,
     // MindfulAnchorPage ใช้ถามยืนยันก่อนออกกลางคัน, แดชบอร์ดใช้เลือกแผนดูแล
-    applyUserPatch({ ...userData, currentRiskLevel: riskLevel })
+    mergeUserPatch({ currentRiskLevel: riskLevel })
     setPendingScreening(null)
     // โหมด live: บันทึกผลที่ backend (คำนวณคะแนน/ระดับความเสี่ยงซ้ำฝั่งเซิร์ฟเวอร์ สูตรเดียวกัน
     // 0-4 LOW / 5-9 MODERATE / 10-15 HIGH) แล้วใช้ค่าจากเซิร์ฟเวอร์เป็นตัวจริง — UI ได้ผลทันที
@@ -299,7 +304,7 @@ export function MentalProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => { /* บันทึกไม่สำเร็จ — ผลในเครื่องยังใช้งานได้ */ })
     return record
-  }, [userData, applyUserPatch])
+  }, [userData, applyUserPatch, mergeUserPatch])
 
   /* ── activity log / เช็คอินการเรียน / โควตาโฟกัส / เวลาตัดจอ ── */
 
@@ -418,10 +423,11 @@ export function MentalProvider({ children }: { children: ReactNode }) {
     // โหมด live: เช็คอินอารมณ์ = "รดน้ำต้นไม้ประจำวัน" → POST /tree/water (ได้ EXP + นับ streak
     // วันละครั้งตามเวลาไทย ซ้ำในวันเดียวกัน backend ปฏิเสธเอง) โหมด mock คืน null ไม่มีผล
     mentalApi.waterTree()
-      .then((res) => { if (res) applyUserPatch({ ...userData, ...res.user }) })
+      // รวมกับข้อมูลล่าสุดในแคช ไม่ใช่ userData ตอนกด (กันค่า coins/stack ย้อนกลับชั่วคราว — audit #16)
+      .then((res) => { if (res) mergeUserPatch(res.user) })
       .catch(() => { /* รดน้ำไม่สำเร็จ ไม่กระทบการเช็คอิน */ })
     closeModal('moodCheckin')
-  }, [submitMoodPotion, recordMoodEntry, closeModal, applyUserPatch, userData, postIts.length])
+  }, [submitMoodPotion, recordMoodEntry, closeModal, mergeUserPatch, postIts.length])
 
   /* ── ตัวจุดชนวนตามรอบ: ถึงกำหนดตรวจประจำเดือนแล้วให้เด้งตอนเปิดแอป ──
      [หมายเหตุ react-hooks/set-state-in-effect] ที่นี่ "sync" กับนาฬิกาจริงของเครื่อง

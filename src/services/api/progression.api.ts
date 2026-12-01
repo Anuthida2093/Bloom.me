@@ -323,7 +323,7 @@ export function mockHasDoubleReward(d: MockDb): boolean {
 }
 
 /** POST /api/shop/:id/exchange — แลกซื้อของพิเศษ/หายาก: หักเหรียญตามราคา + การ์ดครบจำนวน
- *  error: 400 INSUFFICIENT_CARDS (detail.error.missing = จำนวนที่ขาด) / 400 INSUFFICIENT_COINS */
+ *  error: 400 INSUFFICIENT_CARDS (detail.error.details.missing = จำนวนที่ขาด ตรงกับ backend) / 400 INSUFFICIENT_COINS */
 export async function exchangeItem(itemCode: string, price: number): Promise<ExchangeResult> {
   const req = EXCHANGE_REQUIREMENTS[itemCode]
   if (!req) throw new ApiError(400, 'ไอเทมนี้ไม่ต้องใช้การ์ดแลกซื้อ')
@@ -335,7 +335,7 @@ export async function exchangeItem(itemCode: string, price: number): Promise<Exc
     }
     const have = current.progression?.exchangeCards[itemCode] ?? 0
     if (have < req.tokens) {
-      throw new ApiError(400, `${exchangeCardLabel(itemCode)}ไม่เพียงพอ`, { error: { code: 'INSUFFICIENT_CARDS', missing: req.tokens - have } })
+      throw new ApiError(400, `${exchangeCardLabel(itemCode)}ไม่เพียงพอ`, { error: { code: 'INSUFFICIENT_CARDS', details: { missing: req.tokens - have } } })
     }
     if (current.user.coins < price) {
       throw new ApiError(400, `เหรียญไม่พอสำหรับ${exchangeItemName(itemCode)}`, { error: { code: 'INSUFFICIENT_COINS' } })

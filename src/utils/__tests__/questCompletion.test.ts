@@ -21,9 +21,9 @@ describe('isQuestDoneNow', () => {
     expect(isQuestDoneNow([log('know-active-focus', minutesAgo(5))], 'know-active-focus', NOW)).toBe(true)
   })
 
-  it('เควสไม่รายวัน (ทำครั้งเดียว) → เคยทำก็นับ', () => {
+  it('เควสเสริมวันละครั้ง (ค่าตัดสิน A) → ทำเมื่อเดือนก่อนไม่นับ วันนี้ทำใหม่ได้', () => {
     const lastMonth = new Date(NOW.getTime() - 30 * 24 * 3600_000)
-    expect(isQuestDoneNow([log('phys-soil-restoration', lastMonth)], 'phys-soil-restoration', NOW)).toBe(true)
+    expect(isQuestDoneNow([log('phys-soil-restoration', lastMonth)], 'phys-soil-restoration', NOW)).toBe(false)
   })
 
   it('หมวดการเรียนรู้ทำครบทุกด่านในวันเดียว → เริ่มรอบใหม่จากด่านแรก', () => {

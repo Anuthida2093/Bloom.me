@@ -1,5 +1,6 @@
 import type { QuestLogEntry } from '../types'
 import { KNOWLEDGE_DAILY, findQuestByCode } from '../config/questCatalog'
+import { isSameBangkokDay } from './progression'
 
 /*============================================================================*\
   questCompletion.ts — "เควสนี้ถือว่าทำแล้วตอนนี้ไหม" ที่เดียวทั้งแอป
@@ -7,15 +8,18 @@ import { KNOWLEDGE_DAILY, findQuestByCode } from '../config/questCatalog'
   [แก้บั๊ก] เดิม QuestSection เช็คแค่ "เคยสำเร็จสักครั้งไหม" — เควสรายวัน (isDaily) จึงไม่เคยรีเซ็ต
   ข้ามวัน ทำเมื่อวานแล้ววันนี้ยังขึ้นว่าสำเร็จ ตอนนี้:
     - เควสรายวัน → นับเฉพาะที่สำเร็จ "วันนี้"
-    - เควสไม่รายวัน (เควสเสริมแบบครั้งเดียว) → เคยสำเร็จก็นับ
+    - เควสไม่รายวันที่ทำได้วันละครั้ง (oncePerDay) → นับเฉพาะที่สำเร็จ "วันนี้" (เวลาไทย)
+    - เควสไม่รายวันอื่น (เควสเสริมแบบครั้งเดียว) → เคยสำเร็จก็นับ
     - เควสรายวันหมวดการเรียนรู้ → นับเป็น "รอบ": ทำครบทุกด่านในวันเดียว = จบรอบ กลับมาเล่น
       ด่านแรกใหม่ได้ (ด่านทั้งหมดเปิดเป็นรอบใหม่ นกฮูกกลับจุดเริ่ม)
 \*============================================================================*/
 
 export const LEARNING_DAILY_CODES = KNOWLEDGE_DAILY.map((q) => q.code)
 
+/** "วันนี้" ตามเวลาไทย (Asia/Bangkok) เหมือน backend — เดิมใช้ toDateString() ซึ่งเป็นโซนเวลาเครื่อง
+ *  เครื่องที่ตั้งโซนอื่น (เช่นเดินทาง) เห็นเควสรีเซ็ตคนละเวลากับเซิร์ฟเวอร์ (audit #14) */
 function isToday(iso: string | null | undefined, now: Date): boolean {
-  return !!iso && new Date(iso).toDateString() === now.toDateString()
+  return isSameBangkokDay(iso, now)
 }
 
 function completedLogs(logs: QuestLogEntry[], code: string): QuestLogEntry[] {
@@ -45,7 +49,8 @@ export function learningRoundState(logs: QuestLogEntry[], now: Date = new Date()
 export function isQuestDoneNow(logs: QuestLogEntry[], code: string, now: Date = new Date()): boolean {
   const def = findQuestByCode(code)
   const done = completedLogs(logs, code)
-  if (!def?.isDaily) return done.length > 0
+  // เควสเสริมแบบ "วันละครั้ง" (oncePerDay — ค่าตัดสิน A) นับเฉพาะวันนี้ตามเวลาไทยเหมือนเควสรายวัน
+  if (!def?.isDaily && !def?.oncePerDay) return done.length > 0
   const todays = done.filter((l) => isToday(l.completedAt, now))
   if (!LEARNING_DAILY_CODES.includes(code)) return todays.length > 0
   const { roundStartedAt } = learningRoundState(logs, now)

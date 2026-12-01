@@ -10,6 +10,7 @@ import {
 } from '../components/auth/authStyles'
 import { ApiError } from '../services/http'
 import { validatePasswordStrength } from '../utils/mockAuth'
+import { USERNAME_MAX_LENGTH, validateUsername } from '../utils/usernameRules'
 import { TESTER_REGISTER_DEFAULTS, isTesterCredentials } from '../utils/testerSession'
 import type { Gender } from '../types'
 import { BADGE_ICONS } from '../config/iconAssets'
@@ -53,6 +54,7 @@ export default function Register() {
   const [weight, setWeight] = useState(TESTER_REGISTER_DEFAULTS.weight)
   const [emailError, setEmailError] = useState<ReactNode>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
+  const [usernameError, setUsernameError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -60,6 +62,11 @@ export default function Register() {
     if (!gender) return // กันไว้อีกชั้น เผื่อ required ของ <select> ถูกข้ามด้วยวิธีใดก็ตาม
     setEmailError(null)
     setPasswordError(null)
+    setUsernameError(null)
+
+    // ตรวจกติกาเดียวกับ backend ก่อนส่ง — เดิมผู้ใช้ได้ 400 แบบไม่รู้ว่าผิดตรงไหน (audit #15)
+    const usernameIssue = isTesterCredentials(email, password) ? null : validateUsername(username)
+    if (usernameIssue) { setUsernameError(t(`auth.username.${usernameIssue}`)); return }
 
     // บัญชีทดสอบใช้รหัส 123456 ได้ — ยกเว้นกฎรหัสผ่านให้บัญชีนี้บัญชีเดียว
     const passwordIssue = isTesterCredentials(email, password) ? null : validatePasswordStrength(password)
@@ -112,8 +119,15 @@ export default function Register() {
 
         <label style={authLabelStyle}>
           {t('auth.username')}
-          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder={t('auth.usernamePlaceholder')} required {...fieldProps} />
+          <input
+            value={username}
+            onChange={(e) => { setUsername(e.target.value); setUsernameError(null) }}
+            placeholder={t('auth.usernamePlaceholder')}
+            maxLength={USERNAME_MAX_LENGTH}
+            required {...fieldProps}
+          />
         </label>
+        {usernameError && <div style={{ ...authErrorBoxStyle, marginTop: -6 }}>⚠️ {usernameError}</div>}
 
         <label style={authLabelStyle}>
           {t('auth.password')}

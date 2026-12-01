@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { isSameBangkokDay } from '../../utils/progression'
 import { useLanguage } from '../../context/LanguageContext'
 import GameplayFrame from './GameplayFrame'
 import type { QuestLogEntry, UserData, TreeStats, PlacedItem, DecorationPositionMap, MoodEntryData, QuestCategory } from '../../types'
@@ -40,9 +41,8 @@ interface QuestSectionProps {
 
 
 function getTodaysMoodEntry(entries: MoodEntryData[]): MoodEntryData | null {
-  const todayStr = new Date().toDateString()
   for (let i = entries.length - 1; i >= 0; i--) {
-    if (new Date(entries[i].createdAt).toDateString() === todayStr) return entries[i]
+    if (isSameBangkokDay(entries[i].createdAt)) return entries[i]
   }
   return null
 }
@@ -176,10 +176,8 @@ export default function QuestSection({
   /** [เพิ่มรอบนี้ — เควสเล่นซ้ำได้ต่อวัน] นับจำนวนครั้งที่ทำสำเร็จ "วันนี้" จริงๆ (อิง completedAt)
    *  ใช้กับเควสที่มี maxPerDay เช่น phys-pure-water — เควสอื่นไม่มี maxPerDay จึงไม่ถูกเรียกใช้ */
   const getTodayCompletionCount = (questCode: string): number => {
-    const todayStr = new Date().toDateString()
     return questLogs.filter((l) =>
-      l.quest?.code === questCode && l.status === 'COMPLETED' &&
-      l.completedAt && new Date(l.completedAt).toDateString() === todayStr,
+      l.quest?.code === questCode && l.status === 'COMPLETED' && isSameBangkokDay(l.completedAt),
     ).length
   }
 

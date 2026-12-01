@@ -15,7 +15,7 @@ import { DECORATION_ITEM_META } from '../config/decorationItems'
 import { queryKeys } from '../services/queryKeys'
 import * as userApi from '../services/api/user.api'
 import * as shopApi from '../services/api/shop.api'
-import { ApiError, getAuthToken } from '../services/http'
+import { ApiError, getAuthToken, isMockMode } from '../services/http'
 import { calculateVisualLevel } from '../utils/progression'
 import { markNewWaterDrop } from '../utils/waterPrompt'
 
@@ -75,6 +75,8 @@ interface UserContextValue {
 
   /** ใช้โดย ProgressContext เมื่อทำเควสสำเร็จแล้วเหรียญ/EXP/stack เปลี่ยน */
   applyUserPatch: (next: UserData) => void
+  /** รวม field บางส่วน (เช่น user ย่อยจากเซิร์ฟเวอร์) เข้ากับข้อมูลล่าสุดในแคช */
+  mergeUserPatch: (patch: Partial<UserData>) => void
 
   /** [เพิ่มรอบนี้] บันทึกแก้ไขโปรไฟล์จากหน้าตั้งค่า (userApi.updateProfile มีอยู่แล้วแต่ไม่เคย
    *  ถูกเรียกใช้จริงที่ไหนเลย — SettingsModal เดิมส่ง onUpdateUser เป็นฟังก์ชันเปล่าตลอด) */
@@ -133,6 +135,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
   const applyUserPatch = useCallback((next: UserData) => {
     queryClient.setQueryData(queryKeys.me, next)
+  }, [queryClient])
+
+  /** รวมเฉพาะ field ที่เซิร์ฟเวอร์ส่งมากับข้อมูลล่าสุดในแคช — ไม่ใช้ userData ที่จับไว้ใน closure
+   *  (เดิม { ...userData, ...res.user } เขียนทับ coins/stack ที่เพิ่งอัปเดตจากที่อื่นด้วยค่าเก่า — audit #16) */
+  const mergeUserPatch = useCallback((patch: Partial<UserData>) => {
+    queryClient.setQueryData<UserData>(queryKeys.me, (current) => (current ? { ...current, ...patch } : current))
   }, [queryClient])
 
   const setLoggedIn = useCallback((loggedIn: boolean, guest: boolean) => {
@@ -258,13 +266,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const handleEquip = useCallback((itemId: string) => { equipMutation.mutate(itemId) }, [equipMutation])
 
   const handleClaimStreakReward = useCallback((itemId: string) => {
+    // รางวัล streak (golden-crown/glowing-butterfly) ยังไม่มีใน backend — โหมด live ไม่ยิง buyItem ราคา 0
+    // (ถ้าวันหน้ามีของ code นี้ขายในร้านจะถูกหักเหรียญ) ปุ่มถูกซ่อนใน StreakCelebration อยู่แล้ว นี่คือกันซ้ำ
+    if (!isMockMode()) return
     if (inventoryData.some((i) => i.shopItemId === itemId)) return
     buyMutation.mutate({ itemId, price: 0 })
   }, [buyMutation, inventoryData])
 
   const updateProfile = useCallback((patch: Partial<UserData>) => {
     // ได้หยดน้ำเพิ่มจากเควส → ธง one-shot ให้หน้า Home เล่นบัวรดน้ำครั้งเดียว (utils/waterPrompt.ts)
-    if (patch.waterDrops !== undefined && patch.waterDrops > (userData.waterDrops ?? 0)) markNewWaterDrop(userData.id)
+    // [ค่าตัดสิน C] โหมด live หยดน้ำยึด backend — ค่าที่หน้าเว็บส่งมาไม่ถูกบันทึก จึงไม่เล่นแอนิเมชัน "ได้หยดน้ำ"
+    if (isMockMode() && patch.waterDrops !== undefined && patch.waterDrops > (userData.waterDrops ?? 0)) markNewWaterDrop(userData.id)
     updateProfileMutation.mutate(patch)
   }, [updateProfileMutation, userData.waterDrops, userData.id])
 
@@ -274,13 +286,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
     streakCelebrationDays, setStreakCelebrationDays,
     setMbtiType, setLoggedIn, loginWithUsername, registerUser, changePassword, deleteAccount,
     requestPasswordReset, resetPassword,
-    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, updateProfile,
+    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, mergeUserPatch, updateProfile,
   }), [
     userData, treeStats, inventoryData, placedItems,
     isLoggedIn, isGuest, isLoadingUser, streakCelebrationDays,
     setMbtiType, setLoggedIn, loginWithUsername, registerUser, changePassword, deleteAccount,
     requestPasswordReset, resetPassword,
-    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, updateProfile,
+    handleBuy, handleEquip, handleClaimStreakReward, applyUserPatch, mergeUserPatch, updateProfile,
   ])
 
   return <UserCtx.Provider value={value}>{children}</UserCtx.Provider>

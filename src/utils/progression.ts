@@ -45,6 +45,14 @@ export function bangkokDateString(date: Date = new Date()): string {
   return new Date(bangkokDayNumber(date) * MS_PER_DAY).toISOString().slice(0, 10)
 }
 
+/** เวลา `at` (ISO/Date) อยู่ใน "วันเดียวกันตามเวลาไทย" กับ `now` ไหม — ใช้แทน toDateString() ที่ขึ้นกับ
+ *  โซนเวลาเครื่อง ให้ตัดวันตรงกับ backend (Asia/Bangkok) เสมอ */
+export function isSameBangkokDay(at: string | Date | null | undefined, now: Date = new Date()): boolean {
+  if (!at) return false
+  const d = at instanceof Date ? at : new Date(at)
+  return !Number.isNaN(d.getTime()) && bangkokDateString(d) === bangkokDateString(now)
+}
+
 /** เที่ยงคืนตามเวลาไทย (23:59:59.999 ของวันไทยที่ `from` อยู่) — เส้นตายทริปก้าวรายวัน ไม่ขึ้นกับโซนเวลาเครื่อง */
 export function endOfBangkokDay(from: Date = new Date()): Date {
   return new Date((bangkokDayNumber(from) + 1) * MS_PER_DAY - BANGKOK_OFFSET_MS - 1)

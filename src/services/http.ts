@@ -100,8 +100,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (!response.ok) {
       let detail: unknown
       try { detail = await response.json() } catch { /* body ไม่ใช่ JSON */ }
-      // 401 = token ตายแล้ว ลบทิ้งทันที ไม่ต้องรอให้ผู้ใช้เจอ error ซ้ำอีกรอบ
-      if (response.status === 401) setAuthToken(null)
+      // 401 = token ตายแล้ว ลบทิ้งทันที ไม่ต้องรอให้ผู้ใช้เจอ error ซ้ำอีกรอบ — เฉพาะเมื่อ token ปัจจุบัน
+      // ยังเป็นตัวที่ส่งไป (คำขอเก่าที่ตอบช้าหลังสลับบัญชีต้องไม่ลบ token ของบัญชีใหม่)
+      if (response.status === 401 && token && getAuthToken() === token) setAuthToken(null)
       throw new ApiError(response.status, messageForStatus(response.status), detail)
     }
 
@@ -126,5 +127,9 @@ export const http = {
   del:  <T>(path: string, o?: RequestOptions) => request<T>(path, { ...o, method: 'DELETE' }),
 }
 
+// ตอนรัน vitest (MODE=test) ไม่หน่วงจริง — เดิมเทสต์ที่เรียก mock หลายครั้ง (stepSettlement, testerSession)
+// ใช้เวลาจริงหลายวินาทีจนเฉียด timeout 5 วิตอนเครื่องช้า แล้วล้มเป็นพักๆ ยังคืน Promise ผ่าน setTimeout(0)
+// เพื่อให้ลำดับ async เหมือนเดิม
+const MOCK_DELAY_ENABLED = import.meta.env.MODE !== 'test'
 /** หน่วงเวลาจำลอง network ในโหมด mock เพื่อให้เห็น loading state ตอนพัฒนา */
-export const mockDelay = (ms = 220) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+export const mockDelay = (ms = 220) => new Promise<void>((resolve) => setTimeout(resolve, MOCK_DELAY_ENABLED ? ms : 0))

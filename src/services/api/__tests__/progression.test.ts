@@ -133,10 +133,22 @@ describe('progression โหมด mock', () => {
   it('แลกซื้อ: การ์ดไม่พอ → 400 INSUFFICIENT_CARDS พร้อมจำนวนที่ขาด ไม่หักเหรียญ', async () => {
     const { db, api } = await setup(0)
     db.updateDb((d) => { d.progression!.exchangeCards['fire-dragon'] = 2 }) // ต้องใช้ 5
-    await expect(api.exchangeItem('fire-dragon', 2_500)).rejects.toMatchObject({
-      status: 400, detail: { error: { code: 'INSUFFICIENT_CARDS', missing: 3 } },
+    const error = await api.exchangeItem('fire-dragon', 2_500).catch((e: unknown) => e)
+    expect(error).toMatchObject({
+      status: 400, detail: { error: { code: 'INSUFFICIENT_CARDS', details: { missing: 3 } } },
     })
+    const { missingCardsFrom } = await import('../shop.api')
+    const { ApiError } = await import('../../http')
+    expect(missingCardsFrom(error as InstanceType<typeof ApiError>)).toBe(3)
     expect(db.getDb().user.coins).toBe(5_000)
+  })
+
+  it('missingCardsFrom อ่าน error.details.missing แบบ backend จริง (audit #11)', async () => {
+    const { missingCardsFrom } = await import('../shop.api')
+    const { ApiError } = await import('../../http')
+    const backendBody = { error: { message: 'Not enough exchange cards (4 missing)', code: 'INSUFFICIENT_CARDS', details: { missing: 4 } } }
+    expect(missingCardsFrom(new ApiError(400, 'x', backendBody))).toBe(4)
+    expect(missingCardsFrom(new ApiError(400, 'x', { error: { code: 'INSUFFICIENT_CARDS' } }))).toBeUndefined()
   })
 
   it('แลกซื้อสำเร็จ: หักเหรียญ + การ์ด แล้วได้ของเข้าคลัง', async () => {

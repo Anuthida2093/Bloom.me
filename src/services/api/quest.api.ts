@@ -97,10 +97,29 @@ export async function getQuests(): Promise<QuestWithStatus[]> {
 
 export async function getQuestLogs(): Promise<QuestLogEntry[]> {
   if (isMockMode()) { await mockDelay(120); return getDb().questLogs }
-  // backend: GET /api/quests/logs/me (แบ่งหน้า)
-  const res = await http.get<Paginated<Record<string, unknown>>>(`/quests/logs/me?pageSize=${MAX_PAGE_SIZE}`)
-  return res.data.map(toQuestLogEntry)
+  // backend: GET /api/quests/logs/me (แบ่งหน้า เรียงใหม่→เก่า สูงสุด 100/หน้า)
+  // เดิมดึงหน้าเดียว 100 รายการ ผู้เล่นทำเควสวันละหลายอย่างไม่กี่วันข้อมูลก็หลุด สถานะ "ทำแล้ว"/streak ผิด
+  // → ดึงต่อจนครอบคลุม QUEST_LOG_LOOKBACK_DAYS วันล่าสุด หรือหมดหน้า (กันยิงไม่จบด้วย QUEST_LOG_MAX_PAGES)
+  const cutoff = Date.now() - QUEST_LOG_LOOKBACK_DAYS * 864e5
+  // แบ่งหน้าแบบ offset: ถ้ามี log ใหม่เข้ามาระหว่างยิงแต่ละหน้า แถวเดิมจะเลื่อนมาซ้ำในหน้าถัดไป → กรอง id ซ้ำ
+  const byId = new Map<string, Record<string, unknown>>()
+  for (let page = 1; page <= QUEST_LOG_MAX_PAGES; page++) {
+    const res = await http.get<Paginated<Record<string, unknown>>>(`/quests/logs/me?page=${page}&pageSize=${MAX_PAGE_SIZE}`)
+    for (const row of res.data) if (!byId.has(row.id as string)) byId.set(row.id as string, row)
+    const oldest = res.data.at(-1)?.createdAt
+    const reachedCutoff = typeof oldest === 'string' && new Date(oldest).getTime() < cutoff
+    if (reachedCutoff || res.data.length < MAX_PAGE_SIZE || page >= (res.pagination?.totalPages ?? page)) break
+    if (page === QUEST_LOG_MAX_PAGES) {
+      console.warn(`[quest.api] ประวัติเควสเกิน ${QUEST_LOG_MAX_PAGES * MAX_PAGE_SIZE} รายการใน ${QUEST_LOG_LOOKBACK_DAYS} วัน — ข้อมูลเก่ากว่านี้ไม่ถูกโหลด`)
+    }
+  }
+  return [...byId.values()].map(toQuestLogEntry)
 }
+
+/** ย้อนดูประวัติเควสกี่วัน — ครอบคลุม streak/ตัวนับย้อนหลังที่ยาวสุดของหน้าเว็บ (60 คืน) */
+export const QUEST_LOG_LOOKBACK_DAYS = 60
+/** เพดานจำนวนหน้าต่อการโหลด (100 รายการ/หน้า) */
+export const QUEST_LOG_MAX_PAGES = 10
 
 /** รหัส error ฝั่งหน้าเว็บของเควสถ่ายรูป (โหมด live) — ProgressContext ใช้แยกแสดงข้อความให้ผู้ใช้ */
 export const QUEST_PHOTO_ERROR_CODES = { missing: 'QUEST_PHOTO_MISSING', uploadFailed: 'QUEST_PHOTO_UPLOAD_FAILED' } as const
@@ -216,9 +235,14 @@ export async function completeQuest(input: CompleteQuestPayload): Promise<Comple
     if (maxPerDay && getDb().questLogs.filter((l) => l.quest?.code === questCode && l.status === 'COMPLETED' && l.logDate === today).length >= maxPerDay) {
       throw new ApiError(409, 'ทำครบโควตาของวันนี้แล้ว', { error: { code: 'DAILY_LIMIT_REACHED' } })
     }
-    const isRepeatable = isMoodCheckin || isDailyQuest || !!findQuestByCode(questCode)?.maxPerDay
+    // ค่าตัดสิน A: เควสเสริม oncePerDay ทำได้วันละครั้ง (ตรงกับ backend maxPerDay 1) — ครบแล้ววันนี้ 409
+    const oncePerDay = !!findQuestByCode(questCode)?.oncePerDay
+    if (oncePerDay && getDb().questLogs.some((l) => l.quest?.code === questCode && l.status === 'COMPLETED' && l.logDate === today)) {
+      throw new ApiError(409, 'ทำครบโควตาของวันนี้แล้ว', { error: { code: 'DAILY_LIMIT_REACHED' } })
+    }
+    const isRepeatable = isMoodCheckin || isDailyQuest || oncePerDay || !!findQuestByCode(questCode)?.maxPerDay
     // ปิดรอบเควสก้าวของ "เมื่อวาน" ย้อนหลัง (utils/stepSettlement.ts) — log ลงวันนั้น ไม่กินโควตาวันนี้
-    // [backend ยังไม่รองรับ] ฝั่งจริงใช้ logDate = วันนี้เสมอ — ข้อเสนอใน docs/PROGRESSION_API.md
+    // backend รองรับแล้ว: payload.settleDate ย้อนหลัง 1–7 วันตามเวลาไทย (ต้องมี StepDay ของวันนั้น)
     const settleDate = questCode === STEP_REWARD_QUEST_CODE && typeof payload?.settleDate === 'string'
       && /^\d{4}-\d{2}-\d{2}$/.test(payload.settleDate) && payload.settleDate < today ? payload.settleDate : null
     const logDate = settleDate ?? today

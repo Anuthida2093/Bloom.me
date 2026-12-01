@@ -24,7 +24,13 @@ export async function submitScreening(
 /** GET /api/screening/me/latest — ผลล่าสุด (ใช้คุมรอบ 30 วันข้ามการรีเฟรช/ข้ามเครื่อง) */
 export async function getLatestScreening(): Promise<ScreeningResultRecord | null> {
   if (isMockMode()) return null
-  return http.get<ScreeningResultRecord | null>('/screening/me/latest')
+  try {
+    return await http.get<ScreeningResultRecord | null>('/screening/me/latest')
+  } catch (error) {
+    // backend ตอบ 404 เมื่อผู้ใช้ยังไม่เคยทำแบบคัดกรอง = "ยังไม่มีผล" ไม่ใช่ error
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
 }
 
 /** GET /api/badges/me → code ของ badge ที่ backend ปลดล็อกให้แล้ว (code ตรงกับ badgeCatalog.ts) */

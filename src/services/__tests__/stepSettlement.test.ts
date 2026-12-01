@@ -15,8 +15,12 @@ describe('stepSettlement โหมด mock', () => {
     vi.resetModules()
     vi.stubEnv('VITE_API_MODE', 'mock')
     window.localStorage.clear()
+    // ล็อกวันที่ไว้เที่ยงวันเวลาไทย — เดิมใช้เวลาจริง ถ้ารันคร่อมเที่ยงคืน (Bangkok) bkkDate() ในเทสต์กับวันที่
+    // ที่โค้ดคำนวณจะคนละวัน ปลอมเฉพาะ Date (setTimeout ยังจริง เพราะ mock API รอ setTimeout)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T05:00:00.000Z'))
   })
-  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); window.localStorage.clear() })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); window.localStorage.clear() })
 
   async function setup(startedMsAgo: number, steps: number, deadlineOffsetMs = -60_000) {
     const db = await import('../mock/mockDb')
@@ -64,6 +68,18 @@ describe('stepSettlement โหมด mock', () => {
     await (await import('../api/journey.api')).getActiveJourney() // ถึงเป้า → จบ รอรับ
     expect(await settle()).toBeNull()
     expect(db.getDb().questLogs).toHaveLength(0)
+  })
+
+  it('ไม่ได้เปิดแอป 3 วัน → ยังปิดรอบทริปนั้นได้ (ย้อนหลังได้ 7 วัน)', async () => {
+    const { settle } = await setup(3 * DAY, 8_000)
+    expect(await settle()).toMatchObject({ date: bkkDate(3 * DAY), goalMet: true })
+  })
+
+  it('ทริปเก่ากว่า 7 วัน → ทิ้ง pending ไม่ค้างถาวร และไม่ให้รางวัล', async () => {
+    const { db, settle, journey } = await setup(9 * DAY, 8_000)
+    expect(await settle()).toBeNull()
+    expect(db.getDb().questLogs).toHaveLength(0)
+    expect(await journey.getActiveJourney()).toBeNull()
   })
 
   it('หน้าเควสก้าวเปิดอยู่ → ไม่ปิดรอบแทน', async () => {
