@@ -51,11 +51,13 @@ interface StreakCelebrationProps {
   /** [ตัวแปรตรง backend] เดิมรับ state.ownedItems (array ที่แปลงมาแล้ว) — ตอนนี้รับ
    *  InventoryItem[] ตรงจาก backend แล้วเช็ค shopItemId เองในนี้ */
   inventoryData?: InventoryItem[]
+  /** false = ซ่อนปุ่ม "รับไอเทม" (โหมด live: backend ยังไม่มีรางวัล streak ให้รับ) */
+  canClaim?: boolean
   onClaim?: (itemId: string) => void
   onClose?: () => void
 }
 
-export default function StreakCelebration({ days, inventoryData = [], onClaim = () => {}, onClose = () => {} }: StreakCelebrationProps) {
+export default function StreakCelebration({ days, inventoryData = [], canClaim = true, onClaim = () => {}, onClose = () => {} }: StreakCelebrationProps) {
   useLockBodyScroll()
   useEscapeKey(onClose)
   const { playGameSound } = useAudio()
@@ -70,7 +72,7 @@ export default function StreakCelebration({ days, inventoryData = [], onClaim = 
   }, [])
 
   const handleClaim = () => {
-    if (claimed) return
+    if (claimed || !canClaim) return
     onClaim(reward.item)
     setClaimed(true)
     setConfettiKey(k => k + 1)
@@ -177,7 +179,7 @@ export default function StreakCelebration({ days, inventoryData = [], onClaim = 
               </div>
             </div>
 
-            <button
+            {canClaim && <button
               type="button"
               onClick={handleClaim}
               disabled={claimed}
@@ -192,7 +194,7 @@ export default function StreakCelebration({ days, inventoryData = [], onClaim = 
                 transition: 'all .2s', marginBottom: 12,
               }}>
               {claimed ? '✓ รับไอเทมแล้ว' : '🎁 รับไอเทม'}
-            </button>
+            </button>}
 
             <button
               type="button"

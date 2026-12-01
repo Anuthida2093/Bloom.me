@@ -37,6 +37,7 @@ import LearningGiftPopup from './LearningGiftPopup'
 import RewardBurst from '../common/RewardBurst'
 import { useCalorieGoalReward } from '../../hooks/useCalorieGoalReward'
 import { HOME_WATERING_EVENT, takeNewWaterDrop } from '../../utils/waterPrompt'
+import { isMockMode } from '../../services/http'
 import { EXP_PER_LEVEL, type MbtiType, type QuestCategory, type PostItData } from '../../types'
 import type { LeaderboardPlayer } from '../../config/leaderboardData'
 import type { QuestTabId } from '../../config/questCatalog'
@@ -403,9 +404,18 @@ export default function Dashboard() {
     return () => document.removeEventListener('visibilitychange', sync)
   }, [anyModalOpen, reducedMotion, bgSrc, bgVideo.failed])
 
+  // โหมด live รับรางวัลไม่ได้ (ปุ่มถูกซ่อน) ไอเทมจึงไม่มีวันเข้าคลัง — จำว่าโชว์ streak นี้ไปแล้ว
+  // ไม่งั้นทุกครั้งที่ inventoryData โหลดใหม่ ป๊อปอัปจะเด้งซ้ำหลังผู้ใช้กดปิด
+  const shownLiveStreakCelebrationRef = useRef<number | null>(null)
   useEffect(() => {
     const days = userData.streak
     if (days !== 7 && days !== 30) return
+    if (!isMockMode()) {
+      if (shownLiveStreakCelebrationRef.current === days) return
+      shownLiveStreakCelebrationRef.current = days
+      setStreakCelebrationDays(days)
+      return
+    }
     const rewardItem = days === 7 ? 'golden-crown' : 'glowing-butterfly'
     if (!inventoryData.some((i) => i.shopItemId === rewardItem)) {
       setStreakCelebrationDays(days)
@@ -1169,7 +1179,7 @@ export default function Dashboard() {
         )}
 
         {streakCelebrationDays && (
-          <StreakCelebration days={streakCelebrationDays} inventoryData={inventoryData} onClaim={handleClaimStreakReward} onClose={() => setStreakCelebrationDays(null)} />
+          <StreakCelebration days={streakCelebrationDays} inventoryData={inventoryData} canClaim={isMockMode()} onClaim={handleClaimStreakReward} onClose={() => setStreakCelebrationDays(null)} />
         )}
 
         {activePostIt && <PostItModal postIt={activePostIt} onClose={() => {}} />}

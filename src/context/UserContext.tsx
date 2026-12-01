@@ -266,6 +266,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const handleEquip = useCallback((itemId: string) => { equipMutation.mutate(itemId) }, [equipMutation])
 
   const handleClaimStreakReward = useCallback((itemId: string) => {
+    // รางวัล streak (golden-crown/glowing-butterfly) ยังไม่มีใน backend — โหมด live ไม่ยิง buyItem ราคา 0
+    // (ถ้าวันหน้ามีของ code นี้ขายในร้านจะถูกหักเหรียญ) ปุ่มถูกซ่อนใน StreakCelebration อยู่แล้ว นี่คือกันซ้ำ
+    if (!isMockMode()) return
     if (inventoryData.some((i) => i.shopItemId === itemId)) return
     buyMutation.mutate({ itemId, price: 0 })
   }, [buyMutation, inventoryData])
