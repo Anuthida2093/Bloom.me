@@ -51,7 +51,8 @@ interface StreakCelebrationProps {
   /** [ตัวแปรตรง backend] เดิมรับ state.ownedItems (array ที่แปลงมาแล้ว) — ตอนนี้รับ
    *  InventoryItem[] ตรงจาก backend แล้วเช็ค shopItemId เองในนี้ */
   inventoryData?: InventoryItem[]
-  /** false = ซ่อนปุ่ม "รับไอเทม" (โหมด live: backend ยังไม่มีรางวัล streak ให้รับ) */
+  /** false = ซ่อนทุกอย่างที่เป็นรางวัล: การ์ดรางวัล, ไอคอนที่เด้งจากหีบ และปุ่ม "รับไอเทม"
+   *  (โหมด live: backend ยังไม่มีรางวัล streak ให้รับ) */
   canClaim?: boolean
   onClaim?: (itemId: string) => void
   onClose?: () => void
@@ -157,7 +158,8 @@ export default function StreakCelebration({ days, inventoryData = [], canClaim =
           <div style={{ fontSize: 90, lineHeight: 1, filter: `drop-shadow(0 8px 24px ${SHADOW_6})` }}>
             {chestOpen ? '📦' : '🎁'}
           </div>
-          {chestOpen && (
+          {/* ไอคอนรางวัลที่เด้งจากหีบเป็นส่วนหนึ่งของการ์ดรางวัล — live ไม่โชว์เช่นกัน */}
+          {chestOpen && canClaim && (
             <div style={{
               position: 'absolute', top: -20, left: '50%', transform: 'translateX(-50%)',
               fontSize: 44,
@@ -171,13 +173,14 @@ export default function StreakCelebration({ days, inventoryData = [], canClaim =
         {/* Reward info */}
         {chestOpen && (
           <div style={{ animation: 'slideUp .5s .3s ease both' }}>
-            <div style={{ background: BG_7, border: `1.5px solid ${BORDER_8}`, borderRadius: 20, padding: '16px 20px', marginBottom: 24 }}>
+            {/* การ์ดรางวัล (มงกุฎทอง/ผีเสื้อเรืองแสง) — โหมด live รับไม่ได้ (backend ยังไม่มีรางวัลนี้) จึงไม่โชว์ทั้งการ์ด */}
+            {canClaim && <div data-testid="streak-reward-card" style={{ background: BG_7, border: `1.5px solid ${BORDER_8}`, borderRadius: 20, padding: '16px 20px', marginBottom: 24 }}>
               <div style={{ fontFamily: 'Fredoka One', fontSize: 22, color: 'var(--coin)', marginBottom: 4 }}>{reward.emoji} {reward.label}</div>
               <div style={{ fontSize: 13, color: 'var(--g300)' }}>{reward.desc}</div>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: BG_9, borderRadius: 99, padding: '4px 12px', marginTop: 8 }}>
                 <span style={{ fontSize: 11, color: 'var(--coin)', fontWeight: 800 }}>✦ EXCLUSIVE</span>
               </div>
-            </div>
+            </div>}
 
             {canClaim && <button
               type="button"
