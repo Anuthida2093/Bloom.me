@@ -15,8 +15,12 @@ describe('stepSettlement โหมด mock', () => {
     vi.resetModules()
     vi.stubEnv('VITE_API_MODE', 'mock')
     window.localStorage.clear()
+    // ล็อกวันที่ไว้เที่ยงวันเวลาไทย — เดิมใช้เวลาจริง ถ้ารันคร่อมเที่ยงคืน (Bangkok) bkkDate() ในเทสต์กับวันที่
+    // ที่โค้ดคำนวณจะคนละวัน ปลอมเฉพาะ Date (setTimeout ยังจริง เพราะ mock API รอ setTimeout)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T05:00:00.000Z'))
   })
-  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); window.localStorage.clear() })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); window.localStorage.clear() })
 
   async function setup(startedMsAgo: number, steps: number, deadlineOffsetMs = -60_000) {
     const db = await import('../mock/mockDb')
